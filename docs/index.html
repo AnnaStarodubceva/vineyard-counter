@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#20171e">
+  <meta name="theme-color" content="#2d1428">
   <title>Vinea — учёт виноградных кустов</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="vinea-192.png">
   <link rel="apple-touch-icon" href="vinea-192.png">
   <link rel="stylesheet" href="styles.css">
+  <script src="vineyard-trace.mjs" type="module"></script>
   <script src="app.mjs" type="module"></script>
 </head>
 <body id="page-top">
@@ -32,117 +33,132 @@
       <button type="submit">Закрыть</button>
     </form>
   </dialog>
-  <main class="layout">
+  <main>
     <section class="hero setup" id="route-setup" aria-labelledby="setup-title">
-      <div class="setup-content">
-        <h1 id="setup-title">Учёт виноградных кустов</h1>
-        <div class="quick-controls">
-          <label>Число рядов
-            <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
-          </label>
-          <button type="button" class="primary" id="camera">Включить камеру</button>
+      <div class="hero-main">
+        <div class="setup-content">
+          <h1 id="setup-title">Учёт <span>виноградных кустов</span></h1>
+          <div class="quick-controls">
+            <label>Число рядов
+              <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
+            </label>
+            <button type="button" class="primary" id="camera">Включить камеру</button>
+          </div>
+          <p class="notice" id="route-note" role="status" hidden></p>
         </div>
-        <p class="notice" id="route-note" role="status" hidden></p>
+        <figure class="hero-visual">
+          <picture>
+            <source media="(max-width: 45rem)" srcset="vinea-parcels-mobile.webp">
+            <img class="trace-photo" src="vinea-parcels.webp" width="1360" height="1020" fetchpriority="high" decoding="async" alt="">
+          </picture>
+          <canvas class="trace-ink" aria-hidden="true"></canvas>
+          <figcaption>Два ряда за один проезд</figcaption>
+        </figure>
       </div>
-      <div class="hero-visual" aria-hidden="true"></div>
-      <div class="setup-options">
-        <details id="mounting">
-          <summary id="mounting-label">Сторона установки телефона</summary>
-          <label class="mounting-select">Сторона по ходу машины
-            <select id="side"><option value="">Выберите один раз</option><option value="left">Левая</option><option value="right">Правая</option></select>
-          </label>
-        </details>
-        <details id="route-settings">
-          <summary>Настройки маршрута</summary>
-          <div class="fields">
-            <label>Код маршрута
-              <input id="route" placeholder="По дате и числу рядов" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
+      <div class="setup-shelf">
+        <div class="setup-options">
+          <details id="mounting">
+            <summary id="mounting-label">Сторона установки телефона</summary>
+            <label class="mounting-select">Сторона по ходу машины
+              <select id="side"><option value="">Выберите один раз</option><option value="left">Левая</option><option value="right">Правая</option></select>
             </label>
-            <label>Проезд для проверки записи
-              <select id="pass"></select>
-            </label>
-            <label class="wide">Ряд с меньшим номером по ходу движения
-              <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
+          </details>
+          <details id="route-settings">
+            <summary>Настройки маршрута</summary>
+            <div class="fields">
+              <label>Код маршрута
+                <input id="route" placeholder="По дате и числу рядов" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
+              </label>
+              <label>Проезд для проверки записи
+                <select id="pass"></select>
+              </label>
+              <label class="wide">Ряд с меньшим номером по ходу движения
+                <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
+              </label>
+            </div>
+            <p class="hint">Для второго участка в тот же день укажите новый общий код на обоих телефонах.</p>
+            <button type="button" id="next-field-pass" hidden>Следующий проезд вручную</button>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <section class="panel camera" id="field-camera" aria-labelledby="camera-title">
+        <div class="section-header camera-heading">
+          <h2 id="camera-title">Камера</h2>
+        </div>
+        <div class="camera-body">
+          <div class="viewport" id="viewport">
+            <p class="empty-view" id="empty-view"><span class="viewfinder" aria-hidden="true"></span>Камера выключена</p>
+            <div class="frame" id="frame" hidden>
+              <video id="video" muted playsinline aria-label="Видео проезда" hidden></video>
+              <img id="photo" alt="Загруженное фото виноградника" hidden>
+              <div id="guide" class="guide" aria-hidden="true"><span></span></div>
+              <canvas id="detections" aria-hidden="true"></canvas>
+            </div>
+          </div>
+          <div class="camera-metrics">
+            <span class="row-label" id="row-label">Ряд не выбран</span>
+            <span class="current-count"><output id="tally" aria-label="Количество кустов" aria-live="polite">0</output> <span id="tally-unit">кустов</span></span>
+          </div>
+        </div>
+        <div class="actions media-actions">
+          <button type="button" id="open-video">Открыть фото или видео</button>
+          <button type="button" id="close-video" hidden>Закрыть</button>
+          <input type="file" id="video-file" accept="image/*,video/*,.mov,.mp4" hidden>
+        </div>
+        <div class="actions ai-actions" id="analysis-controls" hidden>
+          <button type="button" id="check-frame" disabled hidden>Проверить кадр</button>
+          <button type="button" class="primary" id="start-ai" disabled hidden>Начать автоподсчёт</button>
+          <button type="button" id="stop-ai" hidden>Остановить</button>
+        </div>
+        <p id="media-note" class="notice" role="status" hidden></p>
+        <p id="ai-note" class="notice" role="status" hidden></p>
+        <details>
+          <summary>Рабочая зона кадра</summary>
+          <div class="guides">
+            <label>Верхняя граница <input id="top" type="range" min="0" max="95" value="42"></label>
+            <label>Нижняя граница <input id="bottom" type="range" min="5" max="100" value="85"></label>
+            <label>Линия подсчёта <input id="line" type="range" min="5" max="95" value="50"></label>
+            <label>Движение штамбов в кадре
+              <select id="direction">
+                <option value="both">В любую сторону</option>
+                <option value="right">Слева направо</option>
+                <option value="left">Справа налево</option>
+              </select>
             </label>
           </div>
-          <p class="hint">Для второго участка в тот же день укажите новый общий код на обоих телефонах.</p>
-          <button type="button" id="next-field-pass" hidden>Следующий проезд вручную</button>
         </details>
-      </div>
-    </section>
+        <details>
+          <summary>Ручная правка и замер по записи</summary>
+          <div class="actions count-actions">
+            <button type="button" id="minus" aria-label="Убрать один куст">−</button>
+            <button type="button" class="primary" id="plus">+ Куст</button>
+            <button type="button" id="reset-count">Новый замер</button>
+          </div>
+          <button type="button" id="save">Сохранить результат</button>
+        </details>
+        <p class="notice" id="count-note" role="status" hidden></p>
+      </section>
 
-    <section class="panel camera" id="field-camera" aria-labelledby="camera-title">
-      <div class="section-header">
-        <h2 id="camera-title">Камера</h2>
-        <div class="camera-metrics">
-          <span class="row-label" id="row-label">Ряд не выбран</span>
-          <span class="current-count"><output id="tally" aria-label="Количество кустов" aria-live="polite">0</output> <span id="tally-unit">кустов</span></span>
+      <section class="panel report" id="field-report" aria-labelledby="report-title">
+        <div class="section-header">
+          <h2 id="report-title">Отчёт по рядам</h2>
+          <span class="row-label" id="total">0 кустов</span>
         </div>
-      </div>
-      <div class="viewport" id="viewport">
-        <p class="empty-view" id="empty-view"><span class="viewfinder" aria-hidden="true"></span>Камера выключена</p>
-        <div class="frame" id="frame" hidden>
-          <video id="video" muted playsinline aria-label="Видео проезда" hidden></video>
-          <img id="photo" alt="Загруженное фото виноградника" hidden>
-          <div id="guide" class="guide" aria-hidden="true"><span></span></div>
-          <canvas id="detections" aria-hidden="true"></canvas>
+        <div class="table-wrap">
+          <table><thead><tr><th scope="col">Ряд</th><th scope="col">Проезд</th><th scope="col">Кусты</th></tr></thead><tbody id="results"></tbody></table>
         </div>
-      </div>
-      <div class="actions media-actions">
-        <button type="button" id="open-video">Открыть фото или видео</button>
-        <button type="button" id="close-video" hidden>Закрыть</button>
-        <input type="file" id="video-file" accept="image/*,video/*,.mov,.mp4" hidden>
-      </div>
-      <div class="actions ai-actions" id="analysis-controls" hidden>
-        <button type="button" id="check-frame" disabled hidden>Проверить кадр</button>
-        <button type="button" class="primary" id="start-ai" disabled hidden>Начать автоподсчёт</button>
-        <button type="button" id="stop-ai" hidden>Остановить</button>
-      </div>
-      <p id="media-note" class="notice" role="status" hidden></p>
-      <p id="ai-note" class="notice" role="status" hidden></p>
-      <details>
-        <summary>Рабочая зона кадра</summary>
-        <div class="guides">
-          <label>Верхняя граница <input id="top" type="range" min="0" max="95" value="42"></label>
-          <label>Нижняя граница <input id="bottom" type="range" min="5" max="100" value="85"></label>
-          <label>Линия подсчёта <input id="line" type="range" min="5" max="95" value="50"></label>
-          <label>Движение штамбов в кадре
-            <select id="direction">
-              <option value="both">В любую сторону</option>
-              <option value="right">Слева направо</option>
-              <option value="left">Справа налево</option>
-            </select>
-          </label>
+        <div class="actions">
+          <button type="button" id="export-json">Скачать замеры</button>
+          <button type="button" id="import-json">Импорт с телефона</button>
+          <button type="button" id="export-csv">Скачать CSV</button>
+          <input type="file" id="measure-file" accept=".json,application/json" hidden>
         </div>
-      </details>
-      <details>
-        <summary>Ручная правка и замер по записи</summary>
-        <div class="actions count-actions">
-          <button type="button" id="minus" aria-label="Убрать один куст">−</button>
-          <button type="button" class="primary" id="plus">+ Куст</button>
-          <button type="button" id="reset-count">Новый замер</button>
-        </div>
-        <button type="button" id="save">Сохранить результат</button>
-      </details>
-      <p class="notice" id="count-note" role="status" hidden></p>
-    </section>
-
-    <section class="panel report" id="field-report" aria-labelledby="report-title">
-      <div class="section-header">
-        <h2 id="report-title">Отчёт по рядам</h2>
-        <span class="row-label" id="total">0 кустов</span>
-      </div>
-      <div class="table-wrap">
-        <table><thead><tr><th scope="col">Ряд</th><th scope="col">Проезд</th><th scope="col">Кусты</th></tr></thead><tbody id="results"></tbody></table>
-      </div>
-      <div class="actions">
-        <button type="button" id="export-json">Скачать замеры</button>
-        <button type="button" id="import-json">Импорт с телефона</button>
-        <button type="button" id="export-csv">Скачать CSV</button>
-        <input type="file" id="measure-file" accept=".json,application/json" hidden>
-      </div>
-      <p class="notice" id="report-note" role="status" hidden></p>
-    </section>
+        <p class="notice" id="report-note" role="status" hidden></p>
+      </section>
+    </div>
   </main>
 </body>
 </html>

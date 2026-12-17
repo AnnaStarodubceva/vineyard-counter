@@ -41,6 +41,8 @@ python matlab/convertWebModel.py export docs/inference
 
 Фотография рядов в новом оформлении `docs/vinea-parcels.webp` создана встроенным ImageGen. Cormorant Garamond и Manrope загружаются из `docs/fonts`; тексты лицензий лежат в этой же папке.
 
+В мобильной версии используется облегчённая копия того же снимка `docs/vinea-parcels-mobile.webp`. Два золотых штриха на первом экране привязаны к координатам соседних рядов на фотографии. Анимация вступления проигрывается один раз при появлении первого экрана. При системной настройке уменьшенного движения линии и маркеры сразу отображаются статично. Графика не участвует в распознавании кустов.
+
 > Use case: photorealistic-natural. Asset: editorial photo for the right half of a premium vineyard computer vision dashboard, a landscape frame about 4:3. Take an elevated oblique drone photograph looking almost straight down across one small mature vineyard in late summer dusk. Extraordinarily clear, orderly diagonal repeated dark vine rows on warm tawny soil curve very gently through the frame; a narrow cream dirt lane creates a well balanced contrasting diagonal, with a few tiny leaves and cast shadows visible. Burgundy-brown shadows, natural olive-brown foliage, quiet cream highlights. Art-direct it like a refined luxury wine estate's photography, beautiful muted tonal contrast, saturated enough to feel expensive, no sky, no bottle, no farmhouse, no people, no machine, no text, no overlays of any kind, no logo, natural realistic rows and exposure. Make the repeated organic geometry dramatically readable at small sizes.
 
 Главный баннер `docs/vineyard-hero.webp` создан встроенным ImageGen и сохранён в WebP для быстрой загрузки.
