@@ -127,6 +127,7 @@ button:disabled { opacity: .48; cursor: default; }
   inset: 0;
   isolation: isolate;
   overflow: hidden;
+  overflow: clip;
   background: #271327;
 }
 .hero-slide::after {
@@ -139,13 +140,13 @@ button:disabled { opacity: .48; cursor: default; }
   content: "";
   pointer-events: none;
 }
-.hero-slide, .hero-slide picture, .trace-photo, .trace-ink, .scene-photo {
+.hero-slide, .flyover, .flyover picture, .trace-photo, .trace-ink, .scene-photo {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.hero-slide { opacity: 0; }
+.hero-slide { overflow: hidden; opacity: 0; }
 .hero-slide[aria-hidden="false"] { opacity: 1; z-index: 1; }
 .trace-photo, .scene-photo { object-fit: cover; object-position: center; display: block; }
 .lane-photo { object-position: 75% center; }
@@ -340,7 +341,9 @@ dialog::backdrop { background: #261222c4; }
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .18s ease, border-color .18s ease; }
   .hero-slide { transition: opacity .85s ease; }
+  .hero-visual[data-trace="running"] .flyover { will-change: transform; }
   .hero-slide[aria-hidden="false"] .scene-photo { animation: scene-approach 9s ease-out both; }
+  .hero-visual[data-paused] .scene-photo { animation-play-state: paused; }
   .camera.is-live .current-count::after { animation: live-breath 3.6s ease-in-out infinite; }
 }
 @keyframes scene-approach {

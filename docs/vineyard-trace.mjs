@@ -1,10 +1,12 @@
 const figure = document.querySelector(".hero-visual");
 const photo = figure.querySelector(".trace-photo");
-const canvas = figure.querySelector(".trace-ink");
-const ctx = canvas.getContext("2d");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const flyover = createFlyover(figure.querySelector(".flyover"));
 
-if (ctx) {
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+function createFlyover(layer) {
+  const canvas = layer.querySelector(".trace-ink");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
   const photoSize = [1360, 1020];
   // These two centerlines follow the rows on either side of the photographed lane.
   const rows = [
@@ -20,13 +22,13 @@ if (ctx) {
     return { points, distance, length: distance.at(-1) };
   });
   const markers = [0.09, 0.22, 0.35, 0.48, 0.61, 0.74, 0.87, 0.98];
-  const duration = 1850;
-  const stagger = 185;
-  const endAt = duration + stagger + 120;
+  const duration = 5600;
+  const stagger = 270;
+  const traceDuration = duration - stagger - 180;
+  const ease = (fraction) => fraction * fraction * (3 - 2 * fraction);
   let elapsed = 0;
   let raf = 0;
-  let observer;
-  let started = false;
+  let previousTime;
   let surface;
 
   function position(row, fraction) {
@@ -42,7 +44,8 @@ if (ctx) {
   }
 
   function resize() {
-    const { width, height } = canvas.getBoundingClientRect();
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
     if (!width || !height) return;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(width * pixelRatio);
@@ -60,13 +63,20 @@ if (ctx) {
   function paint() {
     if (!surface) return;
     const { width, height, pixelRatio, project, dot } = surface;
+    if (reducedMotion.matches) {
+      layer.style.removeProperty("transform");
+    } else {
+      const progress = ease(elapsed / duration);
+      const drift = (0.46 - progress) * Math.min(width, height) * 0.16;
+      layer.style.transform = `translate3d(${drift}px, ${-drift * 0.58}px, 0) scale(${1.16 + progress * 0.10})`;
+    }
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
     rows.forEach((row, index) => {
-      const progress = Math.max(0, Math.min(1, (elapsed - index * stagger) / duration));
+      const progress = ease(Math.max(0, Math.min(1, (elapsed - index * stagger) / traceDuration)));
       if (!progress) return;
       const length = progress * row.length;
       ctx.beginPath();
@@ -74,16 +84,17 @@ if (ctx) {
       for (let i = 1; i < row.points.length && row.distance[i] < length; i += 1) {
         ctx.lineTo(...project(row.points[i]));
       }
-      ctx.lineTo(...project(position(row, progress)));
+      const tip = project(position(row, progress));
+      ctx.lineTo(...tip);
       ctx.strokeStyle = "#281326db";
       ctx.lineWidth = 3.1;
       ctx.stroke();
       ctx.strokeStyle = "#f6d39a";
-      ctx.lineWidth = 1.35;
+      ctx.lineWidth = 1.55;
       ctx.stroke();
 
       for (const marker of markers) {
-        const age = elapsed - index * stagger - marker * duration;
+        const age = (progress - marker) * traceDuration;
         if (age < 0) break;
         const [x, y] = project(position(row, marker));
         ctx.globalAlpha = Math.min(1, age / 110);
@@ -97,59 +108,66 @@ if (ctx) {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+      if (progress < 1) {
+        ctx.beginPath();
+        ctx.arc(...tip, dot + 1, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff2c4";
+        ctx.shadowColor = "#f8ca72";
+        ctx.shadowBlur = 11;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
     });
   }
 
-  function finish(status) {
-    observer?.disconnect();
+  function stop() {
     cancelAnimationFrame(raf);
-    started = true;
-    elapsed = endAt;
+    raf = 0;
+    previousTime = undefined;
+  }
+
+  function reset() {
+    stop();
+    elapsed = 0;
+    figure.dataset.trace = "ready";
     paint();
-    figure.dataset.trace = status;
   }
 
-  function start() {
-    if (started) return;
-    if (motion.matches) {
-      finish("reduced");
-      return;
+  function draw(time) {
+    elapsed = Math.min(duration, elapsed + time - (previousTime ?? time));
+    previousTime = time;
+    paint();
+    if (elapsed < duration) {
+      raf = requestAnimationFrame(draw);
+    } else {
+      stop();
+      figure.dataset.trace = "complete";
     }
-    started = true;
-    figure.dataset.trace = "running";
-    let startTime;
-    const draw = (time) => {
-      startTime ??= time;
-      elapsed = Math.min(time - startTime, endAt);
-      paint();
-      if (elapsed < endAt) raf = requestAnimationFrame(draw);
-      else figure.dataset.trace = "complete";
-    };
-    raf = requestAnimationFrame(draw);
   }
 
-  function loaded() {
-    if (started || !photo.naturalWidth) return;
-    if (motion.matches || !("IntersectionObserver" in window)) {
-      start();
-      return;
-    }
-    observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        observer.disconnect();
-        start();
+  function sync(active) {
+    if (reducedMotion.matches) {
+      if (figure.dataset.trace !== "reduced") {
+        stop();
+        elapsed = duration;
+        figure.dataset.trace = "reduced";
+        paint();
       }
-    }, { threshold: 0.2 });
-    observer.observe(figure);
+      return;
+    }
+    if (figure.dataset.trace === "reduced") reset();
+    if (!active || !photo.naturalWidth) {
+      stop();
+      if (figure.dataset.trace === "running") figure.dataset.trace = "paused";
+    } else if (!raf && elapsed < duration) {
+      figure.dataset.trace = "running";
+      raf = requestAnimationFrame(draw);
+    }
   }
 
   new ResizeObserver(resize).observe(figure);
   resize();
-  motion.addEventListener("change", () => {
-    if (motion.matches && photo.naturalWidth) finish("reduced");
-  });
-  if (photo.complete) loaded();
-  else photo.addEventListener("load", loaded, { once: true });
+  return { reset, sync };
 }
 
 
@@ -158,14 +176,15 @@ const slides = [...figure.querySelectorAll(".hero-slide")];
 const selectors = [...controls.querySelectorAll(".scene-select")];
 const toggle = controls.querySelector(".scene-toggle");
 const cameraButton = document.getElementById("camera");
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const observesVisibility = "IntersectionObserver" in window;
 let currentSlide = 0;
 let paused = false;
-let inView = false;
+let inView = !observesVisibility;
 let timeout;
 
 function showSlide(index) {
   currentSlide = index;
+  if (index === 0) flyover?.reset();
   slides.forEach((slide, order) => {
     slide.setAttribute("aria-hidden", String(index !== order));
     selectors[order].setAttribute("aria-pressed", String(index === order));
@@ -175,11 +194,14 @@ function showSlide(index) {
 function scheduleSlide() {
   clearTimeout(timeout);
   const browsingSlides = selectors.includes(document.activeElement);
-  if (paused || reducedMotion.matches || !inView || document.hidden || browsingSlides || cameraButton.disabled) return;
+  const playing = !paused && !reducedMotion.matches && inView && !document.hidden && !cameraButton.disabled;
+  figure.toggleAttribute("data-paused", !playing);
+  flyover?.sync(playing && currentSlide === 0);
+  if (!playing || browsingSlides) return;
   timeout = setTimeout(() => {
     showSlide((currentSlide + 1) % slides.length);
     scheduleSlide();
-  }, 6500);
+  }, currentSlide === 0 ? 8400 : 6500);
 }
 
 selectors.forEach((button, index) => {
@@ -197,15 +219,16 @@ toggle.addEventListener("click", () => {
 figure.addEventListener("focusin", scheduleSlide);
 figure.addEventListener("focusout", () => queueMicrotask(scheduleSlide));
 document.addEventListener("visibilitychange", scheduleSlide);
+photo.addEventListener("load", scheduleSlide);
 reducedMotion.addEventListener("change", updateMotionControls);
 new MutationObserver(scheduleSlide).observe(cameraButton, { attributes: true, attributeFilter: ["disabled"] });
 
 function updateMotionControls() {
-  toggle.hidden = reducedMotion.matches || !("IntersectionObserver" in window);
+  toggle.hidden = reducedMotion.matches;
   scheduleSlide();
 }
 
-if ("IntersectionObserver" in window) {
+if (observesVisibility) {
   const visibility = new IntersectionObserver(([entry]) => {
     inView = entry.intersectionRatio >= 0.2;
     scheduleSlide();
