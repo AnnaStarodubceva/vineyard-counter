@@ -13,6 +13,14 @@
   unicode-range: U+0000-00FF,U+0152-0153,U+2000-206F,U+2191,U+2193;
 }
 @font-face {
+  font-family: Cormorant;
+  src: url("./fonts/cormorant-italic-cyrillic.woff2") format("woff2");
+  font-weight: 600;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+@font-face {
   font-family: Manrope;
   src: url("./fonts/manrope-cyrillic.woff2") format("woff2");
   font-weight: 400 800;
@@ -103,7 +111,33 @@ button:disabled { opacity: .48; cursor: default; }
 }
 .setup-content { width: min(50%, 38rem); min-width: 0; pointer-events: auto; }
 .hero h1 { text-shadow: 0 2px 28px #271327b8; font: 600 clamp(4.1rem, 8.3vw, 7.6rem)/.78 var(--serif); letter-spacing: -.05em; }
-.hero h1 span { display: block; max-width: 13em; margin-top: .25em; font-size: .57em; line-height: .95; letter-spacing: -.032em; }
+.title-main { display: block; }
+.title-line {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: .25em;
+  color: #fae9c9;
+  font-size: .57em;
+  font-style: italic;
+  line-height: 1.02;
+  letter-spacing: -.023em;
+}
+.title-label { position: relative; z-index: 1; }
+.title-sprig {
+  position: absolute;
+  right: -.39em;
+  bottom: -.43em;
+  width: clamp(6.25rem, 9.2vw, 8.55rem);
+  height: auto;
+  opacity: .95;
+  filter: drop-shadow(0 .22rem .46rem #220e21b3);
+  transform-origin: 68% 97%;
+  transform: rotate(-11deg);
+  pointer-events: none;
+}
 .quick-controls {
   display: grid;
   grid-template-columns: minmax(6.45rem, .72fr) minmax(0, 1fr);
@@ -340,6 +374,17 @@ dialog::backdrop { background: #261222c4; }
 
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .18s ease, border-color .18s ease; }
+  .title-main { animation: title-arrive .8s ease-out both; }
+  .title-line { animation: title-arrive .95s .18s ease-out both; }
+  .title-sprig {
+    -webkit-mask-image: linear-gradient(transparent 43%, #000 57%);
+    mask-image: linear-gradient(transparent 43%, #000 57%);
+    -webkit-mask-size: 100% 235%;
+    mask-size: 100% 235%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    animation: sprig-grow 2.25s .42s cubic-bezier(.23,.57,.36,1) both;
+  }
   .hero-slide { transition: opacity 1.35s ease-in-out; }
   .hero-visual:not([data-paused]) .hero-slide[aria-hidden="false"] .flyover { will-change: transform, opacity; }
   .trunks-photo { animation: track-along-vines 12s ease-in-out infinite alternate; }
@@ -348,6 +393,24 @@ dialog::backdrop { background: #261222c4; }
     animation-play-state: paused;
   }
   .camera.is-live .current-count::after { animation: live-breath 3.6s ease-in-out infinite; }
+}
+@keyframes title-arrive {
+  from { opacity: 0; transform: translateY(.12em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sprig-grow {
+  from {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+    opacity: .65;
+    transform: translateY(.12em) rotate(-3deg);
+  }
+  to {
+    -webkit-mask-position: 0 100%;
+    mask-position: 0 100%;
+    opacity: .95;
+    transform: translateY(0) rotate(-11deg);
+  }
 }
 @keyframes track-along-vines {
   from { transform: translateX(-3%) scale(1.12); }
@@ -373,7 +436,8 @@ dialog::backdrop { background: #261222c4; }
   }
   .setup-content { width: 100%; }
   .hero h1 { font-size: clamp(3.8rem, 11vw, 6.15rem); }
-  .hero h1 span { font-size: .65em; }
+  .title-line { font-size: .65em; }
+  .title-sprig { right: -.27em; width: clamp(4.85rem, 22vw, 7rem); }
   .hero-slide::after {
     background: linear-gradient(180deg, #271327ed 0%, #271327c9 40%, #27132714 68%, #271327 100%);
   }
@@ -387,7 +451,7 @@ dialog::backdrop { background: #261222c4; }
 
 @media (max-width: 38rem) {
   .hero h1 { font-size: clamp(3.35rem, 12vw, 4.55rem); }
-  .hero h1 span { font-size: .62em; }
+  .title-line { font-size: .62em; }
   .quick-controls { grid-template-columns: minmax(5.2rem, .55fr) minmax(0, 1fr); margin-top: 1.35rem; }
   .setup-options { display: block; padding-top: .42rem; }
   .setup-options details + details { margin-top: .05rem; }
