@@ -243,7 +243,7 @@ function scheduleSlide() {
   timeout = setTimeout(() => {
     showSlide((currentSlide + 1) % slides.length);
     scheduleSlide();
-  }, currentSlide === 0 ? 13000 : 9200);
+  }, currentSlide === 0 ? 18000 : 9200);
 }
 
 slides[0].addEventListener("transitionend", (event) => {
