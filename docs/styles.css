@@ -340,15 +340,22 @@ dialog::backdrop { background: #261222c4; }
 
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .18s ease, border-color .18s ease; }
-  .hero-slide { transition: opacity .85s ease; }
-  .hero-visual[data-trace="running"] .flyover { will-change: transform; }
-  .hero-slide[aria-hidden="false"] .scene-photo { animation: scene-approach 9s ease-out both; }
-  .hero-visual[data-paused] .scene-photo { animation-play-state: paused; }
+  .hero-slide { transition: opacity 1.35s ease-in-out; }
+  .hero-visual:not([data-paused]) .hero-slide[aria-hidden="false"] .flyover { will-change: transform, opacity; }
+  .trunks-photo { animation: track-along-vines 12s ease-in-out infinite alternate; }
+  .lane-photo { transform-origin: 74% 43%; animation: glide-down-lane 14s ease-in-out infinite alternate; }
+  .hero-slide[aria-hidden="true"] .scene-photo, .hero-visual[data-paused] .scene-photo {
+    animation-play-state: paused;
+  }
   .camera.is-live .current-count::after { animation: live-breath 3.6s ease-in-out infinite; }
 }
-@keyframes scene-approach {
-  from { transform: scale(1); }
-  to { transform: scale(1.06); }
+@keyframes track-along-vines {
+  from { transform: translateX(-3%) scale(1.12); }
+  to { transform: translateX(4%) scale(1.22); }
+}
+@keyframes glide-down-lane {
+  from { transform: scale(1.04); }
+  to { transform: scale(1.24); }
 }
 @keyframes live-breath {
   0%, 100% { opacity: 1; }
@@ -375,6 +382,7 @@ dialog::backdrop { background: #261222c4; }
   .top-bar { min-height: 3.95rem; }
   .top-nav { display: none; }
   .brand img { width: 40px; height: 40px; }
+  .brand span { font-size: clamp(1.54rem, 7vw, 2.25rem); }
 }
 
 @media (max-width: 38rem) {

@@ -4,9 +4,18 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const flyover = createFlyover(figure.querySelector(".flyover"));
 
 function createFlyover(layer) {
-  const canvas = layer.querySelector(".trace-ink");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
+  const primary = makeFrame(layer);
+  if (!primary.ctx) return null;
+
+  // Both frames use the same photo. The second sits above the first only during a dissolve.
+  const copy = layer.cloneNode(true);
+  copy.querySelector("img").fetchPriority = "low";
+  const secondary = makeFrame(copy);
+  if (!secondary.ctx) return null;
+  layer.after(copy);
+  let outgoing = primary;
+  let incoming = secondary;
+  arrangeFrames();
   const photoSize = [1360, 1020];
   // These two centerlines follow the rows on either side of the photographed lane.
   const rows = [
@@ -22,14 +31,29 @@ function createFlyover(layer) {
     return { points, distance, length: distance.at(-1) };
   });
   const markers = [0.09, 0.22, 0.35, 0.48, 0.61, 0.74, 0.87, 0.98];
-  const duration = 5600;
+  const glideTime = 11400;
+  const repeatAt = 13200;
+  const dissolveTime = 1700;
   const stagger = 270;
-  const traceDuration = duration - stagger - 180;
+  const traceDuration = 8800;
+  const traceEnd = traceDuration + stagger;
   const ease = (fraction) => fraction * fraction * (3 - 2 * fraction);
   let elapsed = 0;
   let raf = 0;
   let previousTime;
   let surface;
+
+  function makeFrame(element) {
+    const canvas = element.querySelector(".trace-ink");
+    return { element, canvas, ctx: canvas.getContext("2d"), drawnAt: undefined };
+  }
+
+  function arrangeFrames() {
+    outgoing.element.style.zIndex = "0";
+    outgoing.element.style.opacity = "1";
+    incoming.element.style.zIndex = "1";
+    incoming.element.style.opacity = "0";
+  }
 
   function position(row, fraction) {
     const amount = row.length * fraction;
@@ -44,14 +68,17 @@ function createFlyover(layer) {
   }
 
   function resize() {
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
+    const width = layer.clientWidth;
+    const height = layer.clientHeight;
     if (!width || !height) return;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(width * pixelRatio);
     const h = Math.round(height * pixelRatio);
-    if (canvas.width !== w) canvas.width = w;
-    if (canvas.height !== h) canvas.height = h;
+    for (const frame of [primary, secondary]) {
+      if (frame.canvas.width !== w) frame.canvas.width = w;
+      if (frame.canvas.height !== h) frame.canvas.height = h;
+      frame.drawnAt = undefined;
+    }
     const scale = Math.max(width / photoSize[0], height / photoSize[1]);
     const x0 = (width - photoSize[0] * scale) / 2;
     const y0 = (height - photoSize[1] * scale) / 2;
@@ -60,23 +87,27 @@ function createFlyover(layer) {
     paint();
   }
 
-  function paint() {
+  function paintFrame(frame, time) {
     if (!surface) return;
     const { width, height, pixelRatio, project, dot } = surface;
     if (reducedMotion.matches) {
-      layer.style.removeProperty("transform");
+      frame.element.style.removeProperty("transform");
     } else {
-      const progress = ease(elapsed / duration);
+      const progress = ease(Math.min(1, time / glideTime));
       const drift = (0.46 - progress) * Math.min(width, height) * 0.16;
-      layer.style.transform = `translate3d(${drift}px, ${-drift * 0.58}px, 0) scale(${1.16 + progress * 0.10})`;
+      frame.element.style.transform = `translate3d(${drift}px, ${-drift * 0.58}px, 0) scale(${1.16 + progress * 0.10})`;
     }
+    const traceTime = Math.min(time, traceEnd);
+    if (traceTime === frame.drawnAt) return;
+    frame.drawnAt = traceTime;
+    const { ctx } = frame;
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
     rows.forEach((row, index) => {
-      const progress = ease(Math.max(0, Math.min(1, (elapsed - index * stagger) / traceDuration)));
+      const progress = ease(Math.max(0, Math.min(1, (traceTime - index * stagger) / traceDuration)));
       if (!progress) return;
       const length = progress * row.length;
       ctx.beginPath();
@@ -120,6 +151,19 @@ function createFlyover(layer) {
     });
   }
 
+  function paint() {
+    if (reducedMotion.matches) {
+      paintFrame(outgoing, traceEnd);
+      return;
+    }
+    paintFrame(outgoing, elapsed);
+    if (elapsed >= repeatAt) {
+      const overlap = elapsed - repeatAt;
+      paintFrame(incoming, overlap);
+      incoming.element.style.opacity = ease(overlap / dissolveTime);
+    }
+  }
+
   function stop() {
     cancelAnimationFrame(raf);
     raf = 0;
@@ -129,38 +173,37 @@ function createFlyover(layer) {
   function reset() {
     stop();
     elapsed = 0;
-    figure.dataset.trace = "ready";
+    outgoing = primary;
+    incoming = secondary;
+    arrangeFrames();
+    figure.dataset.trace = reducedMotion.matches ? "reduced" : "ready";
     paint();
   }
 
   function draw(time) {
-    elapsed = Math.min(duration, elapsed + time - (previousTime ?? time));
+    elapsed += Math.min(80, time - (previousTime ?? time));
     previousTime = time;
-    paint();
-    if (elapsed < duration) {
-      raf = requestAnimationFrame(draw);
-    } else {
-      stop();
-      figure.dataset.trace = "complete";
+    if (elapsed >= repeatAt + dissolveTime) {
+      elapsed -= repeatAt;
+      [outgoing, incoming] = [incoming, outgoing];
+      arrangeFrames();
     }
+    paint();
+    const phase = elapsed >= traceEnd ? "complete" : "running";
+    if (figure.dataset.trace !== phase) figure.dataset.trace = phase;
+    raf = requestAnimationFrame(draw);
   }
 
   function sync(active) {
     if (reducedMotion.matches) {
-      if (figure.dataset.trace !== "reduced") {
-        stop();
-        elapsed = duration;
-        figure.dataset.trace = "reduced";
-        paint();
-      }
+      if (figure.dataset.trace !== "reduced") reset();
       return;
     }
     if (figure.dataset.trace === "reduced") reset();
     if (!active || !photo.naturalWidth) {
       stop();
       if (figure.dataset.trace === "running") figure.dataset.trace = "paused";
-    } else if (!raf && elapsed < duration) {
-      figure.dataset.trace = "running";
+    } else if (!raf) {
       raf = requestAnimationFrame(draw);
     }
   }
@@ -184,7 +227,6 @@ let timeout;
 
 function showSlide(index) {
   currentSlide = index;
-  if (index === 0) flyover?.reset();
   slides.forEach((slide, order) => {
     slide.setAttribute("aria-hidden", String(index !== order));
     selectors[order].setAttribute("aria-pressed", String(index === order));
@@ -201,8 +243,14 @@ function scheduleSlide() {
   timeout = setTimeout(() => {
     showSlide((currentSlide + 1) % slides.length);
     scheduleSlide();
-  }, currentSlide === 0 ? 8400 : 6500);
+  }, currentSlide === 0 ? 13000 : 9200);
 }
+
+slides[0].addEventListener("transitionend", (event) => {
+  if (event.target === slides[0] && event.propertyName === "opacity" && currentSlide !== 0) {
+    flyover?.reset();
+  }
+});
 
 selectors.forEach((button, index) => {
   button.addEventListener("click", () => {
