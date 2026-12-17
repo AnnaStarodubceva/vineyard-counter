@@ -1,15 +1,15 @@
 {
   "id": "./",
-  "name": "Виноградник — учёт кустов",
-  "short_name": "Виноградник",
+  "name": "Vinea — учёт виноградных кустов",
+  "short_name": "Vinea",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#fff9f1",
-  "background_color": "#fff9f1",
+  "theme_color": "#fff9f0",
+  "background_color": "#fff9f0",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "vinea-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "vinea-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

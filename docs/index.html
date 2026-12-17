@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff9f1">
-  <title>Виноградник — учёт кустов</title>
+  <meta name="theme-color" content="#fff9f0">
+  <title>Vinea — учёт виноградных кустов</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="vinea-192.png">
+  <link rel="apple-touch-icon" href="vinea-192.png">
   <link rel="stylesheet" href="styles.css">
   <script src="app.mjs" type="module"></script>
 </head>
 <body id="page-top">
   <header class="page-header">
     <div class="top-bar">
-      <a class="brand" href="#page-top"><img src="icon-192.png" alt="" width="38" height="38">Виноградник</a>
+      <a class="brand" href="#page-top" aria-label="Vinea"><img src="vinea-192.png" alt="" width="44" height="44"><span>Vinea</span></a>
       <nav class="top-nav" aria-label="Разделы приложения">
         <a href="#route-setup">Маршрут</a>
         <a href="#field-camera">Камера</a>
@@ -24,7 +24,6 @@
     </div>
     <div class="hero">
       <h1>Учёт виноградных кустов</h1>
-      <a class="hero-action" href="#field-camera">К камере&nbsp; ↓</a>
     </div>
   </header>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -39,31 +38,44 @@
   <main class="layout">
     <section class="panel setup" id="route-setup" aria-labelledby="setup-title">
       <h2 id="setup-title">Маршрут</h2>
-      <div class="fields">
-        <label>Код маршрута
-          <input id="route" value="DEMO-01" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false" required>
-        </label>
+      <div class="quick-controls">
         <label>Число рядов
           <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
         </label>
-        <label>Телефон
-          <select id="side"><option value="left">Левый</option><option value="right">Правый</option></select>
-        </label>
-        <label>Проезд
-          <select id="pass"></select>
-        </label>
-        <label class="wide">Ряд с меньшим номером по ходу движения
-          <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
-        </label>
+        <button type="button" class="primary" id="camera">Включить камеру</button>
       </div>
-      <p class="hint">На обоих телефонах укажите одинаковый код маршрута, число рядов и проезд.</p>
+      <details id="mounting">
+        <summary id="mounting-label">Сторона установки телефона</summary>
+        <label class="mounting-select">Сторона по ходу машины
+          <select id="side"><option value="">Выберите один раз</option><option value="left">Левая</option><option value="right">Правая</option></select>
+        </label>
+      </details>
+      <details id="route-settings">
+        <summary>Настройки маршрута и контрольного замера</summary>
+        <div class="fields">
+          <label>Код маршрута
+            <input id="route" placeholder="По дате и числу рядов" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
+          </label>
+          <label>Проезд для проверки записи
+            <select id="pass"></select>
+          </label>
+          <label class="wide">Ряд с меньшим номером по ходу движения
+            <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
+          </label>
+        </div>
+        <p class="hint">Для второго участка в тот же день укажите новый общий код на обоих телефонах.</p>
+        <button type="button" id="next-field-pass" hidden>Следующий проезд вручную</button>
+      </details>
       <p class="notice" id="route-note" role="status" hidden></p>
     </section>
 
     <section class="panel camera" id="field-camera" aria-labelledby="camera-title">
       <div class="section-header">
         <h2 id="camera-title">Камера</h2>
-        <span class="row-label" id="row-label">Ряд 1</span>
+        <div class="camera-metrics">
+          <span class="row-label" id="row-label">Ряд не выбран</span>
+          <span class="current-count"><output id="tally" aria-label="Количество кустов" aria-live="polite">0</output> <span id="tally-unit">кустов</span></span>
+        </div>
       </div>
       <div class="viewport" id="viewport">
         <p class="empty-view" id="empty-view">Откройте камеру, фото или запись проезда</p>
@@ -75,14 +87,13 @@
         </div>
       </div>
       <div class="actions media-actions">
-        <button type="button" class="primary" id="camera">Открыть камеру</button>
         <button type="button" id="open-video">Открыть фото или видео</button>
         <button type="button" id="close-video" hidden>Закрыть</button>
         <input type="file" id="video-file" accept="image/*,video/*,.mov,.mp4" hidden>
       </div>
-      <div class="actions ai-actions">
-        <button type="button" id="check-frame" disabled>Проверить кадр</button>
-        <button type="button" class="primary" id="start-ai" disabled>Начать автоподсчёт</button>
+      <div class="actions ai-actions" id="analysis-controls" hidden>
+        <button type="button" id="check-frame" disabled hidden>Проверить кадр</button>
+        <button type="button" class="primary" id="start-ai" disabled hidden>Начать автоподсчёт</button>
         <button type="button" id="stop-ai" hidden>Остановить</button>
       </div>
       <p id="media-note" class="notice" role="status" hidden></p>
@@ -102,18 +113,15 @@
           </label>
         </div>
       </details>
-    </section>
-
-    <section class="panel count" aria-labelledby="count-title">
-      <h2 id="count-title">Подсчёт по ряду</h2>
-      <p class="hint" id="count-hint">Автоподсчёт отмечает пересечения линии. Кнопки позволяют поправить результат вручную.</p>
-      <output id="tally" aria-label="Количество кустов" aria-live="polite">0</output>
-      <div class="actions count-actions">
-        <button type="button" id="minus" aria-label="Убрать один куст">−</button>
-        <button type="button" class="primary" id="plus">+ Куст</button>
-        <button type="button" id="reset-count">Новый замер</button>
-      </div>
-      <button type="button" id="save">Сохранить результат</button>
+      <details>
+        <summary>Ручная правка и замер по записи</summary>
+        <div class="actions count-actions">
+          <button type="button" id="minus" aria-label="Убрать один куст">−</button>
+          <button type="button" class="primary" id="plus">+ Куст</button>
+          <button type="button" id="reset-count">Новый замер</button>
+        </div>
+        <button type="button" id="save">Сохранить результат</button>
+      </details>
       <p class="notice" id="count-note" role="status" hidden></p>
     </section>
 

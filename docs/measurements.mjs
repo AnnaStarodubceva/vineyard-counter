@@ -20,9 +20,10 @@ export function readTransfer(file) {
       || measurements.has(entry.row)) {
       throw new Error("В файле есть некорректные или повторяющиеся замеры.");
     }
-    const { row, count, side, savedAt, method = "manual" } = entry;
+    const { row, count, side, savedAt, method = "manual", status = "complete" } = entry;
     if (!["manual", "auto", "mixed"].includes(method)) throw new Error("Неизвестный метод подсчёта.");
-    measurements.set(row, { row, count, side, savedAt, method });
+    if (!["partial", "complete"].includes(status)) throw new Error("Неизвестный статус замера.");
+    measurements.set(row, { row, count, side, savedAt, method, status });
   }
   return { code: file.code, rows: file.rows, measurements };
 }
@@ -41,6 +42,8 @@ export function mergeMeasurements(existing, incoming) {
       added += 1;
     } else if (merged.get(row).count !== entry.count) {
       conflicts.push(row);
+    } else if (merged.get(row).status === "partial" && entry.status === "complete") {
+      merged.set(row, entry);
     }
   }
   return { merged, added, conflicts };
@@ -52,7 +55,8 @@ export function reportCsv(code, rows, measurements) {
   for (let row = 1; row <= rows; row += 1) {
     const entry = measurements.get(row);
     const count = entry?.count;
-    const status = entry ? `Обследован;${methods[entry.method ?? "manual"]}` : "Ожидает замера;";
+    const phase = entry?.status === "partial" ? "Незавершённый замер" : "Обследован";
+    const status = entry ? `${phase};${methods[entry.method ?? "manual"]}` : "Ожидает замера;";
     lines.push(`${code};${row};${Math.ceil(row / 2)};${count ?? ""};${status}`);
   }
   return `\uFEFF${lines.join("\r\n")}\r\n`;

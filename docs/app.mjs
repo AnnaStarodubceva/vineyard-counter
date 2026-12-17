@@ -1,4 +1,5 @@
 import { mergeMeasurements, readTransfer, reportCsv, rowForPass, transferData, validRoute } from "./measurements.mjs";
+import { cameraHeading, defaultFieldCode, lowerSideForPass, nextFieldPass, PassTurns } from "./field-route.mjs";
 import { CrossingCounter, withinZone } from "./tracking.mjs";
 import { detectFrame, loadDetector } from "./vision.mjs";
 
@@ -19,11 +20,16 @@ const storagePrefix = "vineyard-prototype-1:";
 const volatile = new Map();
 const drafts = new Map();
 const draftMethods = new Map();
+const plurals = new Intl.PluralRules("ru");
+const bushForms = { one: "куст", few: "куста", many: "кустов", other: "кустов" };
 let stream;
 let fileUrl;
 let mediaRevision = 0;
 let installation;
 let analysis;
+let cameraPending = false;
+let cameraSensors;
+let screenLock;
 
 function readLocal(key) {
   if (volatile.has(key)) return volatile.get(key);
@@ -47,19 +53,19 @@ function writeLocal(key, value) {
 
 function message(id, content = "", error = false) {
   const element = get(id);
-  element.textContent = content;
+  if (element.textContent !== content) element.textContent = content;
   element.hidden = !content;
   element.classList.toggle("error", error);
 }
 
 function config() {
-  const code = route.value.trim().toUpperCase();
   const rowCount = rows.valueAsNumber;
+  const code = route.value.trim().toUpperCase() || defaultFieldCode(rowCount);
   if (!validRoute(code, rowCount)) return null;
   const report = readLocal(`report:${code}`);
   const conflict = report && report.rows !== rowCount;
   const measurements = report && !conflict ? readTransfer(report).measurements : new Map();
-  const row = rowForPass(rowCount, Number(pass.value), side.value, lower.value);
+  const row = side.value ? rowForPass(rowCount, Number(pass.value), side.value, lower.value) : null;
   return { code, rows: rowCount, row, measurements, conflict };
 }
 
@@ -75,7 +81,7 @@ function setPassOptions(selected) {
 }
 
 function settings() {
-  writeLocal("settings", { code: route.value, rows: rows.value, side: side.value, pass: pass.value, lower: lower.value });
+  writeLocal("settings", { version: 2, code: route.value, rows: rows.value, side: side.value, pass: pass.value, lower: lower.value });
 }
 
 function draftKey(c) {
@@ -101,9 +107,19 @@ function activeMedia() {
 
 function renderAnalysis(selected) {
   const media = activeMedia();
-  get("check-frame").disabled = !media || Boolean(analysis);
+  const field = analysis?.mode === "field";
+  const hasFrame = Boolean(media && fileUrl);
+  const hasVideo = Boolean(fileUrl && !video.hidden);
+  const canStop = Boolean(analysis && !field);
+  get("check-frame").hidden = !hasFrame;
+  get("check-frame").disabled = !hasFrame || Boolean(analysis);
   get("start-ai").disabled = media !== video || !selected || video.ended || Boolean(analysis);
-  get("stop-ai").hidden = !analysis;
+  get("start-ai").hidden = !hasVideo;
+  get("stop-ai").hidden = !canStop;
+  get("analysis-controls").hidden = !hasFrame && !hasVideo && !canStop;
+  get("open-video").hidden = Boolean(stream);
+  get("next-field-pass").hidden = !field;
+  get("camera").disabled = cameraPending || Boolean(stream);
 }
 
 function render() {
@@ -111,38 +127,44 @@ function render() {
   const ready = Boolean(c && !c.conflict);
   const selected = ready && c.row !== null;
   const count = selected ? countFor(c) : 0;
+  const field = analysis?.mode === "field";
+  for (const control of [route, rows, side, pass, lower]) control.disabled = field || cameraPending;
+  for (const control of [...limits, get("direction")]) control.disabled = field;
+  get("mounting-label").textContent = side.value === "left" ? "Левая камера" : side.value === "right" ? "Правая камера" : "Сторона установки телефона";
   get("row-label").textContent = selected ? `Ряд ${c.row}` : "Ряд не выбран";
   get("tally").value = count;
-  get("minus").disabled = !selected || count === 0;
-  get("plus").disabled = !selected || count === 1_000_000;
-  get("save").disabled = !selected || analysis?.mode === "auto";
-  get("reset-count").disabled = !selected || analysis?.mode === "auto";
+  get("tally-unit").textContent = bushForms[plurals.select(count)];
+  get("minus").disabled = field || !selected || count === 0;
+  get("plus").disabled = field || !selected || count === 1_000_000;
+  get("save").disabled = field || !selected || analysis?.mode === "auto";
+  get("reset-count").disabled = get("save").disabled;
   renderAnalysis(selected);
   get("export-json").disabled = !ready || c.measurements.size === 0;
   get("export-csv").disabled = !ready;
   get("import-json").disabled = !ready;
   let routeNote = "";
-  if (!c) routeNote = "Укажите код латиницей и число рядов от 1 до 200.";
+  if (!c) routeNote = "Укажите число рядов от 1 до 200. Если используете свой код, введите его латиницей.";
   else if (c.conflict) routeNote = "С этим кодом уже сохранён маршрут с другим числом рядов. Восстановите число рядов или задайте новый код.";
+  else if (!side.value) routeNote = "Выберите сторону установки один раз. Телефон запомнит её.";
   else if (c.row === null) routeNote = "На выбранной стороне в этом проезде нет ряда.";
   message("route-note", routeNote, !ready);
   const entries = [];
   let total = 0;
   if (ready) {
     for (let row = 1; row <= c.rows; row += 1) {
-      const measured = c.measurements.get(row)?.count;
+      const measurement = c.measurements.get(row);
+      const measured = measurement?.count;
       const entry = document.createElement("tr");
       entry.insertCell().textContent = row;
       entry.insertCell().textContent = Math.ceil(row / 2);
       const result = entry.insertCell();
-      result.textContent = measured ?? "Ожидает замера";
+      result.textContent = measurement?.status === "partial" ? `${measured} · в работе` : measured ?? "Ожидает замера";
       result.classList.toggle("missing", measured === undefined);
       entries.push(entry);
       total += measured ?? 0;
     }
   }
-  const forms = { one: "куст", few: "куста", many: "кустов", other: "кустов" };
-  get("total").textContent = `${total} ${forms[new Intl.PluralRules("ru").select(total)]}`;
+  get("total").textContent = `${total} ${bushForms[plurals.select(total)]}`;
   get("results").replaceChildren(...entries);
 }
 
@@ -162,10 +184,13 @@ rows.addEventListener("input", () => {
   setPassOptions(pass.value);
   onRouteChange();
 });
-side.addEventListener("change", onRouteChange);
+side.addEventListener("change", () => {
+  get("mounting").open = !side.value;
+  onRouteChange();
+});
 lower.addEventListener("change", onRouteChange);
 pass.addEventListener("change", () => {
-  lower.value = Number(pass.value) % 2 === 1 ? "left" : "right";
+  lower.value = lowerSideForPass(Number(pass.value));
   onRouteChange();
 });
 
@@ -181,21 +206,29 @@ get("minus").addEventListener("click", () => changeTally(-1));
 get("plus").addEventListener("click", () => changeTally(1));
 get("reset-count").addEventListener("click", () => {
   const c = config();
-  if (!c || c.conflict || c.row === null || analysis?.mode === "auto") return;
+  if (!c || c.conflict || c.row === null || analysis && analysis.mode !== "preview") return;
   drafts.set(draftKey(c), 0);
   draftMethods.set(draftKey(c), null);
   message("count-note", "Новый замер начат с нуля.");
   render();
 });
-get("save").addEventListener("click", () => {
-  const c = config();
-  if (!c || c.conflict || c.row === null || analysis?.mode === "auto") return;
-  const replaced = c.measurements.has(c.row);
+function storeMeasurement(c, status, preferredMethod = "manual") {
   const method = draftMethods.has(draftKey(c)) ? draftMethods.get(draftKey(c)) ?? "manual" : c.measurements.get(c.row)?.method ?? "manual";
-  c.measurements.set(c.row, { row: c.row, count: countFor(c), side: side.value, savedAt: new Date().toISOString(), method });
+  c.measurements.set(c.row, {
+    row: c.row, count: countFor(c), side: side.value, savedAt: new Date().toISOString(), status,
+    method: draftMethods.has(draftKey(c)) || c.measurements.has(c.row) ? method : preferredMethod,
+  });
   const saved = writeLocal(`report:${c.code}`, transferData(c.code, c.rows, c.measurements));
   drafts.delete(draftKey(c));
   draftMethods.delete(draftKey(c));
+  return saved;
+}
+
+get("save").addEventListener("click", () => {
+  const c = config();
+  if (!c || c.conflict || c.row === null || analysis && analysis.mode !== "preview") return;
+  const replaced = c.measurements.has(c.row);
+  const saved = storeMeasurement(c, "complete");
   const action = replaced ? "Замер обновлён" : "Замер сохранён";
   message("count-note", saved ? `${action} для ряда ${c.row}.` : "Хранилище недоступно. Скачайте замеры до закрытия страницы.", !saved);
   render();
@@ -248,6 +281,8 @@ measurePicker.addEventListener("change", async () => {
 
 function stopMedia() {
   mediaRevision += 1;
+  cameraPending = false;
+  releaseFieldResources();
   stream?.getTracks().forEach((track) => track.stop());
   stream = undefined;
   video.pause();
@@ -270,7 +305,57 @@ function showMedia() {
   get("frame").hidden = false;
   get("empty-view").hidden = true;
   get("close-video").hidden = false;
+  get("close-video").textContent = stream ? "Завершить проезд" : "Закрыть";
   message("media-note");
+}
+
+function listenForHeading() {
+  const sensor = { abort: new AbortController(), heading: null, tick: -Infinity };
+  cameraSensors = sensor;
+  try {
+    globalThis.DeviceOrientationEvent?.requestPermission?.()?.catch(() => {});
+  } catch {
+    // The manual advance control is available when motion permission is absent.
+  }
+  window.addEventListener("deviceorientation", (event) => {
+    const heading = cameraHeading(event);
+    if (heading === null) return;
+    sensor.heading = heading;
+    sensor.tick = performance.now();
+  }, { signal: sensor.abort.signal });
+}
+
+async function keepScreenAwake() {
+  const run = analysis;
+  if (run?.mode !== "field" || !navigator.wakeLock || document.hidden || screenLock) return;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (analysis !== run || screenLock) {
+      await lock.release();
+      return;
+    }
+    screenLock = lock;
+    lock.addEventListener("release", () => {
+      if (screenLock === lock) screenLock = undefined;
+    }, { once: true });
+  } catch {
+    // Keep counting if the browser cannot hold the screen awake.
+  }
+}
+
+function releaseFieldResources() {
+  cameraSensors?.abort.abort();
+  cameraSensors = undefined;
+  screenLock?.release().catch(() => {});
+  screenLock = undefined;
+}
+
+function selectFieldPass(c) {
+  const next = nextFieldPass(c.rows, side.value, c.measurements);
+  if (next === null) return false;
+  pass.value = String(next);
+  lower.value = lowerSideForPass(next);
+  return true;
 }
 
 get("camera").addEventListener("click", async () => {
@@ -278,8 +363,22 @@ get("camera").addEventListener("click", async () => {
     message("media-note", "Для камеры откройте приложение по HTTPS или на localhost.", true);
     return;
   }
+  const c = config();
+  if (!c || c.conflict || !side.value) {
+    if (!side.value) get("mounting").open = true;
+    render();
+    return;
+  }
   const request = stopMedia();
+  if (!selectFieldPass(c)) {
+    message("media-note", "Все ряды этой стороны сохранены. Для нового участка укажите другой код маршрута.");
+    return;
+  }
+  cameraPending = true;
+  listenForHeading();
   get("close-video").hidden = false;
+  get("close-video").textContent = "Закрыть";
+  render();
   message("media-note", "Разрешите доступ к камере в браузере.");
   try {
     const incoming = await navigator.mediaDevices.getUserMedia({
@@ -300,6 +399,10 @@ get("camera").addEventListener("click", async () => {
     video.hidden = false;
     showMedia();
     await video.play();
+    if (request !== mediaRevision) return;
+    cameraPending = false;
+    get("field-camera").scrollIntoView({ block: "nearest" });
+    if (activeMedia() === video) analyze("field");
   } catch (error) {
     if (request !== mediaRevision) return;
     stopMedia();
@@ -326,8 +429,17 @@ videoPicker.addEventListener("change", () => {
   showMedia();
 });
 get("close-video").addEventListener("click", () => {
+  let completed = false;
+  if (analysis?.mode === "field" && analysis.observed) {
+    const c = config();
+    if (c?.row) {
+      storeMeasurement(c, "complete", "auto");
+      completed = nextFieldPass(c.rows, side.value, c.measurements) === null;
+    }
+  }
   stopMedia();
   message("media-note");
+  if (completed) get("field-report").scrollIntoView({ block: "nearest" });
 });
 video.addEventListener("loadedmetadata", () => {
   if (video.videoWidth && video.videoHeight) {
@@ -335,6 +447,9 @@ video.addEventListener("loadedmetadata", () => {
   }
 });
 video.addEventListener("loadeddata", () => render());
+video.addEventListener("playing", () => {
+  if (stream && cameraSensors && !cameraPending && !analysis) analyze("field");
+});
 photo.addEventListener("load", () => {
   if (photo.hidden) return;
   get("frame").style.setProperty("--ratio", photo.naturalWidth / photo.naturalHeight);
@@ -378,20 +493,71 @@ function paintBoxes(boxes = []) {
 }
 
 function stopAnalysis(note = "", keepBoxes = false, error = false) {
+  if (analysis?.mode === "field") releaseFieldResources();
   analysis = undefined;
   if (!keepBoxes) paintBoxes();
   message("ai-note", note, error);
   render();
 }
 
+function followingRow(c) {
+  const next = Number(pass.value) + 1;
+  return rowForPass(c.rows, next, side.value, lowerSideForPass(next));
+}
+
+function advanceField(run, c, manual = false) {
+  storeMeasurement(c, "complete", "auto");
+  if (!selectFieldPass(config())) {
+    stopMedia();
+    message("ai-note", "Учёт этой стороны завершён. Замеры сохранены в отчёте.");
+    get("field-report").scrollIntoView({ block: "nearest" });
+    return false;
+  }
+  run.counter = new CrossingCounter();
+  run.observed = false;
+  if (manual) run.turns = new PassTurns();
+  message("ai-note", `Ряд ${c.row} сохранён. Подсчёт продолжается.`);
+  render();
+  return true;
+}
+
+function countFieldFrame(run, boxes, time, zone) {
+  const c = config();
+  if (!c?.row) return;
+  const now = performance.now();
+  const heading = cameraSensors && now - cameraSensors.tick < 1500 ? cameraSensors.heading : null;
+  const seen = boxes.some((box) => box.score >= zone.startScore && withinZone(box, zone));
+  const phase = run.turns.update({ heading, time, seen, finalPass: followingRow(c) === null });
+  if (phase === "turn") {
+    paintBoxes();
+    message("ai-note", "Разворот. Счёт приостановлен.");
+    return;
+  }
+  if (phase === "advance" && !advanceField(run, c)) return;
+  if (phase === "resume") run.counter = new CrossingCounter();
+  const current = phase === "advance" ? config() : c;
+  const { crossings, tracks } = run.counter.update(boxes, time, zone);
+  run.observed ||= seen || crossings > 0;
+  paintBoxes(tracks);
+  if (crossings) {
+    adjustDraft(current, crossings, "auto");
+    const saved = storeMeasurement(current, "partial", "auto");
+    if (!saved) message("count-note", "Хранилище недоступно. Скачайте замеры до закрытия приложения.", true);
+    render();
+  }
+  const missingHeading = heading === null && now - run.startedAt > 3000;
+  message("ai-note", missingHeading ? "Курс недоступен. Для смены ряда используйте «Следующий проезд вручную» в настройках." : "Автоподсчёт идёт.");
+}
+
 async function analyze(mode) {
   if (analysis) return;
   const media = activeMedia();
   const c = config();
-  if (!media || (mode === "auto" && (media !== video || !c || c.conflict || c.row === null || video.ended))) return;
+  if (!media || (mode !== "preview" && (media !== video || !c || c.conflict || c.row === null || video.ended))) return;
   const run = { mode, media };
   analysis = run;
   render();
+  if (mode === "field") keepScreenAwake();
   message("ai-note", "Загрузка модели…");
   try {
     const model = await loadDetector();
@@ -406,15 +572,18 @@ async function analyze(mode) {
       return;
     }
 
-    const key = draftKey(c);
-    if (!drafts.has(key)) {
-      drafts.set(key, 0);
-      draftMethods.set(key, "auto");
-    } else if (!draftMethods.get(key)) {
-      draftMethods.set(key, "auto");
+    if (mode === "auto") {
+      const key = draftKey(c);
+      if (!drafts.has(key)) drafts.set(key, 0);
+      if (!draftMethods.get(key)) draftMethods.set(key, "auto");
     }
     render();
-    const counter = new CrossingCounter();
+    run.counter = new CrossingCounter();
+    if (mode === "field") {
+      run.turns = new PassTurns();
+      run.startedAt = performance.now();
+      run.observed = c.measurements.get(c.row)?.status === "partial";
+    }
     const zone = { ...zoneSettings(), startScore: model.meta.threshold };
     const continuationScore = Math.max(0.2, model.meta.threshold - 0.10);
     let lastTime = -1;
@@ -425,11 +594,14 @@ async function analyze(mode) {
         lastTime = time;
         const boxes = await detectFrame(model, video, inputCanvas, continuationScore);
         if (analysis !== run) break;
-        const { crossings, tracks } = counter.update(boxes, time, zone);
-        paintBoxes(tracks);
-        if (crossings) {
-          adjustDraft(c, crossings, "auto");
-          render();
+        if (mode === "field") countFieldFrame(run, boxes, time, zone);
+        else {
+          const { crossings, tracks } = run.counter.update(boxes, time, zone);
+          paintBoxes(tracks);
+          if (crossings) {
+            adjustDraft(c, crossings, "auto");
+            render();
+          }
         }
       }
       await new Promise((done) => setTimeout(done, 90));
@@ -444,6 +616,14 @@ async function analyze(mode) {
 get("check-frame").addEventListener("click", () => analyze("preview"));
 get("start-ai").addEventListener("click", () => analyze("auto"));
 get("stop-ai").addEventListener("click", () => stopAnalysis("Подсчёт остановлен. Результат можно сохранить.", true));
+get("next-field-pass").addEventListener("click", () => {
+  const c = config();
+  if (analysis?.mode !== "field" || !c?.row) return;
+  advanceField(analysis, c, true);
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) keepScreenAwake();
+});
 video.addEventListener("play", () => {
   if (analysis?.mode === "auto") message("ai-note", "Автоподсчёт идёт.");
 });
@@ -515,12 +695,22 @@ window.addEventListener("appinstalled", () => {
 });
 
 const saved = readLocal("settings");
-if (saved && validRoute(saved.code, Number(saved.rows))) {
-  route.value = saved.code;
+if (saved && validRoute(saved.code || defaultFieldCode(Number(saved.rows)), Number(saved.rows))) {
+  const legacyDemo = saved.version !== 2 && saved.code === "DEMO-01" && !readLocal("report:DEMO-01");
+  route.value = legacyDemo ? "" : saved.code;
   rows.value = saved.rows;
-  side.value = saved.side;
-  lower.value = saved.lower;
+  if (["left", "right"].includes(saved.side)) side.value = saved.side;
+  if (["left", "right"].includes(saved.lower)) lower.value = saved.lower;
 }
+const url = new URL(location.href);
+const phone = url.searchParams.get("phone");
+if (["left", "right"].includes(phone)) {
+  side.value = phone;
+  settings();
+  url.searchParams.delete("phone");
+  history.replaceState(null, "", url);
+}
+get("mounting").open = !side.value;
 setPassOptions(saved?.pass);
 loadGuide();
 render();

@@ -1,4 +1,4 @@
-# Учёт виноградных кустов
+# Vinea — учёт виноградных кустов
 
 PWA обрабатывает кадры с камеры, из видеозаписи или с фотографии. В приложении используется детектор штамбов YOLO v2, обученный в MATLAB на HUMAIN-Lab Vine-Trunk и перенесённый в ONNX. Распознавание запускается в браузере через ONNX Runtime Web. [Документация ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/deploy.html)
 
@@ -14,11 +14,11 @@ PWA обрабатывает кадры с камеры, из видеозапи
 
 Загрузите проект в свой GitHub-репозиторий. Для публикации приложения в разделе **Settings → Pages** выберите **Deploy from a branch**, ветку `main` и папку `/docs`. Откройте полученный HTTPS-адрес на обоих телефонах и нажмите «Установить». В приложении показаны инструкции для Chrome на Android и Safari на iPhone. После первой загрузки с интернетом проверьте открытие и распознавание кадра в авиарежиме. [Документация GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)
 
-1. Укажите на обоих телефонах одинаковый код для одного обхода участка и одинаковое число рядов. Для нового обхода используйте новый код.
-2. Выберите роль телефона и проезд. Приложение строит пары `1–2`, `3–4`, `5–6`. Проверьте поле «Ряд с меньшим номером по ходу движения». По умолчанию стороны чередуются при смене проезда.
-3. Откройте камеру и настройте рабочую зону. Основания кустов ближнего ряда должны проходить через зелёную полосу и пересекать вертикальную линию. Запустите автоподсчёт перед въездом в междурядье.
-4. Остановите подсчёт в конце проезда. При необходимости поправьте итог кнопками «−» и «+ Куст», затем сохраните результат. CSV фиксирует метод подсчёта. Повторное сохранение обновляет итог того же ряда. Сохранённый ноль означает обследованный ряд с нулём кустов.
-5. Скачайте замеры в JSON на одном телефоне, передайте файл на второй и импортируйте его там. Скачайте общий CSV. При конфликте импорт сохраняет уже имеющееся значение и показывает номера спорных рядов.
+1. На каждом телефоне один раз задайте сторону установки. Можно открыть опубликованный адрес с `?phone=left` для левого крепления или `?phone=right` для правого. Приложение запомнит сторону.
+2. Укажите одинаковое число рядов на двух телефонах и нажмите «Включить камеру». Подсчёт начнётся автоматически после загрузки модели. Установите камеры так, чтобы основания кустов ближнего ряда проходили по рабочей зоне. Доступ к ориентации может потребовать отдельного разрешения при первом запуске.
+3. Проезжайте пары `1–2`, `3–4`, `5–6` змейкой. Vinea приостанавливает счёт во время разворота и переходит к следующей паре после смены направления и появления ближнего ряда. Если курс телефона недоступен или следующий ряд не распознан, в настройках есть кнопка «Следующий проезд вручную». Порог разворота и устойчивость на разных креплениях предстоит проверить в поле. [Расчёт направления камеры по ориентации устройства](https://w3c.github.io/deviceorientation/#worked-example-calculating-compass-heading)
+4. Замеры сохраняются во время работы. Кнопка «Завершить проезд» закрывает камеру и завершает текущий замер, если камера обнаруживала штамбы в рабочей зоне. Если прервать работу, незавершённый замер остаётся в отчёте с соответствующим статусом.
+5. Скачайте JSON на одном телефоне и импортируйте его на втором. Код по умолчанию вычисляется из даты на телефоне и числа рядов. Для второго участка в тот же день задайте новый общий код в настройках. После импорта на втором телефоне можно скачать общий CSV.
 
 Видео обрабатывается локально. Настройки и замеры хранятся в браузере, а выгружаемые файлы содержат результаты подсчёта. При первой загрузке сайт кеширует модель и движок распознавания. Публикуйте на GitHub приложение и файлы из `docs/inference`, оставляя полевые видеозаписи в отдельном хранилище.
 
@@ -42,6 +42,10 @@ python matlab/convertWebModel.py export docs/inference
 Главный баннер `docs/vineyard-hero.webp` создан встроенным ImageGen и сохранён в WebP для быстрой загрузки.
 
 > Use case: photorealistic-natural. Asset: website hero photograph for an agricultural field app that counts grapevines. Landscape panorama, extremely wide crop-friendly composition. A real old-world vineyard at golden hour, rows of mature grapevines and warm forested hills in the background. A beautifully detailed, abundant grapevine in the right foreground, with vibrant olive-green and amber leaves, fine curling tendrils and deep purple grapes. Include a single understated dark wine bottle with a plain blank label, partially framed by the right-hand leaves, as a small detail, not the focal point. Keep all primary foreground details clustered within the middle vertical band of the right half so they read when cropped to a wide, shallow header; leave the left third as soft dark vegetation and twilight atmosphere for overlaid light UI text. Rich plum shadows, burgundy tones and honey-gold evening light, editorial wine country photography with convincing botanical detail. No text, logos, UI, watermarks, glasses, or people.
+
+Эмблема Vinea создана встроенным ImageGen. Иконки приложения сохранены в `docs/vinea-192.png` и `docs/vinea-512.png`.
+
+> Use case: logo-brand. Create one original emblem for the luxury vineyard app Vinea. One square icon plate, perfectly centered. A graceful gold capital-V-like silhouette made of two short curved vine stems, with a small stylized cluster of five gold grape pearls nestled into the upper opening of the shape, and one simple leaf on the upper right. Treat it as a single coherent mark, with clean, confident, generous forms that remain legible at 32 pixels. Warm brushed champagne gold against a solid, very deep aubergine wine-purple background. Subtle elegant foil-stamped feel, clear edges, restrained minimal art direction inspired by a premium wine estate, substantial empty margin of approximately 19 percent on each side for a mobile app icon crop. Flat front view, square canvas fully filled by the dark plain background, no surrounding props, no environment, no reflections outside the gold mark, no typography or text, no border, no watermark. Deliver the finished square emblem only.
 
 ## Старт в MATLAB R2025a
 
