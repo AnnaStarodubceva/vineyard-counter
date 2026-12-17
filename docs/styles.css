@@ -130,10 +130,10 @@ button:disabled { opacity: .48; cursor: default; }
   position: absolute;
   right: -.39em;
   bottom: -.43em;
-  width: clamp(6.25rem, 9.2vw, 8.55rem);
+  width: clamp(5.9rem, 8.6vw, 8rem);
   height: auto;
-  opacity: .95;
-  filter: drop-shadow(0 .22rem .46rem #220e21b3);
+  opacity: .87;
+  filter: grayscale(1) sepia(1) saturate(1.22) brightness(1.14) drop-shadow(0 .22rem .46rem #220e21a6);
   transform-origin: 68% 97%;
   transform: rotate(-11deg);
   pointer-events: none;
@@ -408,7 +408,7 @@ dialog::backdrop { background: #261222c4; }
   to {
     -webkit-mask-position: 0 100%;
     mask-position: 0 100%;
-    opacity: .95;
+    opacity: .87;
     transform: translateY(0) rotate(-11deg);
   }
 }
@@ -437,7 +437,7 @@ dialog::backdrop { background: #261222c4; }
   .setup-content { width: 100%; }
   .hero h1 { font-size: clamp(3.8rem, 11vw, 6.15rem); }
   .title-line { font-size: .65em; }
-  .title-sprig { right: -.27em; width: clamp(4.85rem, 22vw, 7rem); }
+  .title-sprig { right: -.27em; width: clamp(4.35rem, 20vw, 6.25rem); }
   .hero-slide::after {
     background: linear-gradient(180deg, #271327ed 0%, #271327c9 40%, #27132714 68%, #271327 100%);
   }
