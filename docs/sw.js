@@ -1,8 +1,9 @@
 const prefix = `vineyard:${self.registration.scope}:`;
-const version = `${prefix}v6`;
+const version = `${prefix}v7`;
 const shell = [
   "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
-  "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest", "./vinea-192.png", "./vinea-512.png", "./vineyard-hero.webp",
+  "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest", "./vinea-192.png", "./vinea-512.png", "./vinea-parcels.webp",
+  "./fonts/cormorant-cyrillic.woff2", "./fonts/cormorant-latin.woff2", "./fonts/manrope-cyrillic.woff2", "./fonts/manrope-latin.woff2",
   "./inference/model.json", "./inference/vine-trunk-yolov2.onnx",
   "./inference/ort/ort.wasm.min.mjs", "./inference/ort/ort-wasm-simd-threaded.mjs",
   "./inference/ort/ort-wasm-simd-threaded.wasm",

@@ -111,6 +111,7 @@ function renderAnalysis(selected) {
   const hasFrame = Boolean(media && fileUrl);
   const hasVideo = Boolean(fileUrl && !video.hidden);
   const canStop = Boolean(analysis && !field);
+  get("field-camera").classList.toggle("is-live", field && analysis.ready === true);
   get("check-frame").hidden = !hasFrame;
   get("check-frame").disabled = !hasFrame || Boolean(analysis);
   get("start-ai").disabled = media !== video || !selected || video.ended || Boolean(analysis);
@@ -577,6 +578,7 @@ async function analyze(mode) {
       if (!drafts.has(key)) drafts.set(key, 0);
       if (!draftMethods.get(key)) draftMethods.set(key, "auto");
     }
+    run.ready = true;
     render();
     run.counter = new CrossingCounter();
     if (mode === "field") {

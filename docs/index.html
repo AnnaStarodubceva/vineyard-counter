@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff9f0">
+  <meta name="theme-color" content="#20171e">
   <title>Vinea — учёт виноградных кустов</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="vinea-192.png">
@@ -22,9 +22,6 @@
       </nav>
       <button type="button" id="install-setup">Установить</button>
     </div>
-    <div class="hero">
-      <h1>Учёт виноградных кустов</h1>
-    </div>
   </header>
   <dialog id="install-help" aria-labelledby="install-title">
     <h2 id="install-title">Установка на телефон</h2>
@@ -36,37 +33,42 @@
     </form>
   </dialog>
   <main class="layout">
-    <section class="panel setup" id="route-setup" aria-labelledby="setup-title">
-      <h2 id="setup-title">Маршрут</h2>
-      <div class="quick-controls">
-        <label>Число рядов
-          <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
-        </label>
-        <button type="button" class="primary" id="camera">Включить камеру</button>
-      </div>
-      <details id="mounting">
-        <summary id="mounting-label">Сторона установки телефона</summary>
-        <label class="mounting-select">Сторона по ходу машины
-          <select id="side"><option value="">Выберите один раз</option><option value="left">Левая</option><option value="right">Правая</option></select>
-        </label>
-      </details>
-      <details id="route-settings">
-        <summary>Настройки маршрута и контрольного замера</summary>
-        <div class="fields">
-          <label>Код маршрута
-            <input id="route" placeholder="По дате и числу рядов" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
+    <section class="hero setup" id="route-setup" aria-labelledby="setup-title">
+      <div class="setup-content">
+        <h1 id="setup-title">Учёт виноградных кустов</h1>
+        <div class="quick-controls">
+          <label>Число рядов
+            <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
           </label>
-          <label>Проезд для проверки записи
-            <select id="pass"></select>
-          </label>
-          <label class="wide">Ряд с меньшим номером по ходу движения
-            <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
-          </label>
+          <button type="button" class="primary" id="camera">Включить камеру</button>
         </div>
-        <p class="hint">Для второго участка в тот же день укажите новый общий код на обоих телефонах.</p>
-        <button type="button" id="next-field-pass" hidden>Следующий проезд вручную</button>
-      </details>
-      <p class="notice" id="route-note" role="status" hidden></p>
+        <p class="notice" id="route-note" role="status" hidden></p>
+      </div>
+      <div class="hero-visual" aria-hidden="true"></div>
+      <div class="setup-options">
+        <details id="mounting">
+          <summary id="mounting-label">Сторона установки телефона</summary>
+          <label class="mounting-select">Сторона по ходу машины
+            <select id="side"><option value="">Выберите один раз</option><option value="left">Левая</option><option value="right">Правая</option></select>
+          </label>
+        </details>
+        <details id="route-settings">
+          <summary>Настройки маршрута</summary>
+          <div class="fields">
+            <label>Код маршрута
+              <input id="route" placeholder="По дате и числу рядов" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
+            </label>
+            <label>Проезд для проверки записи
+              <select id="pass"></select>
+            </label>
+            <label class="wide">Ряд с меньшим номером по ходу движения
+              <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
+            </label>
+          </div>
+          <p class="hint">Для второго участка в тот же день укажите новый общий код на обоих телефонах.</p>
+          <button type="button" id="next-field-pass" hidden>Следующий проезд вручную</button>
+        </details>
+      </div>
     </section>
 
     <section class="panel camera" id="field-camera" aria-labelledby="camera-title">
@@ -78,7 +80,7 @@
         </div>
       </div>
       <div class="viewport" id="viewport">
-        <p class="empty-view" id="empty-view">Откройте камеру, фото или запись проезда</p>
+        <p class="empty-view" id="empty-view"><span class="viewfinder" aria-hidden="true"></span>Камера выключена</p>
         <div class="frame" id="frame" hidden>
           <video id="video" muted playsinline aria-label="Видео проезда" hidden></video>
           <img id="photo" alt="Загруженное фото виноградника" hidden>
