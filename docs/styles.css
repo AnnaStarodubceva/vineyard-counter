@@ -125,7 +125,16 @@ button:disabled { opacity: .48; cursor: default; }
   line-height: 1.02;
   letter-spacing: -.023em;
 }
-.title-label { position: relative; z-index: 1; }
+.title-label { position: relative; z-index: 2; }
+.title-tendril {
+  position: absolute;
+  z-index: 1;
+  top: -.42em;
+  left: -.26em;
+  width: calc(100% + .52em);
+  height: calc(100% + .84em);
+  pointer-events: none;
+}
 .title-sprig {
   position: absolute;
   right: -.39em;
@@ -395,7 +404,7 @@ dialog::backdrop { background: #261222c4; }
   .camera.is-live .current-count::after { animation: live-breath 3.6s ease-in-out infinite; }
 }
 @keyframes title-arrive {
-  from { opacity: 0; transform: translateY(.12em); }
+  from { opacity: .75; transform: translateY(.12em); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes sprig-grow {
