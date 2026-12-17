@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Виноградник — учёт кустов",
+  "short_name": "Виноградник",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#fff9f1",
+  "background_color": "#fff9f1",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

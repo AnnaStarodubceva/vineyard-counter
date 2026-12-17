@@ -1,0 +1,29 @@
+const prefix = `vineyard:${self.registration.scope}:`;
+const version = `${prefix}v5`;
+const shell = [
+  "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
+  "./yolo.mjs", "./image-input.mjs", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./vineyard-hero.webp",
+  "./inference/model.json", "./inference/vine-trunk-yolov2.onnx",
+  "./inference/ort/ort.wasm.min.mjs", "./inference/ort/ort-wasm-simd-threaded.mjs",
+  "./inference/ort/ort-wasm-simd-threaded.wasm",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(version).then((cache) => cache.addAll(shell)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(caches.keys().then((keys) => Promise.all(
+    keys.filter((key) => key.startsWith(prefix) && key !== version).map((key) => caches.delete(key)),
+  )).then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET" || !request.url.startsWith(self.registration.scope)) return;
+  if (request.mode === "navigate") {
+    event.respondWith(caches.open(version).then((cache) => cache.match("./index.html")).then((html) => html || fetch(request)));
+    return;
+  }
+  event.respondWith(caches.open(version).then((cache) => cache.match(request)).then((asset) => asset || fetch(request)));
+});
