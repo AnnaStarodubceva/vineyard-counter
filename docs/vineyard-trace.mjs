@@ -151,3 +151,66 @@ if (ctx) {
   if (photo.complete) loaded();
   else photo.addEventListener("load", loaded, { once: true });
 }
+
+
+const controls = figure.querySelector(".slideshow-controls");
+const slides = [...figure.querySelectorAll(".hero-slide")];
+const selectors = [...controls.querySelectorAll(".scene-select")];
+const toggle = controls.querySelector(".scene-toggle");
+const cameraButton = document.getElementById("camera");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let currentSlide = 0;
+let paused = false;
+let inView = false;
+let timeout;
+
+function showSlide(index) {
+  currentSlide = index;
+  slides.forEach((slide, order) => {
+    slide.setAttribute("aria-hidden", String(index !== order));
+    selectors[order].setAttribute("aria-pressed", String(index === order));
+  });
+}
+
+function scheduleSlide() {
+  clearTimeout(timeout);
+  const browsingSlides = selectors.includes(document.activeElement);
+  if (paused || reducedMotion.matches || !inView || document.hidden || browsingSlides || cameraButton.disabled) return;
+  timeout = setTimeout(() => {
+    showSlide((currentSlide + 1) % slides.length);
+    scheduleSlide();
+  }, 6500);
+}
+
+selectors.forEach((button, index) => {
+  button.addEventListener("click", () => {
+    showSlide(index);
+    scheduleSlide();
+  });
+});
+toggle.addEventListener("click", () => {
+  paused = !paused;
+  toggle.toggleAttribute("data-paused", paused);
+  toggle.setAttribute("aria-label", paused ? "Возобновить слайд-шоу" : "Приостановить слайд-шоу");
+  scheduleSlide();
+});
+figure.addEventListener("focusin", scheduleSlide);
+figure.addEventListener("focusout", () => queueMicrotask(scheduleSlide));
+document.addEventListener("visibilitychange", scheduleSlide);
+reducedMotion.addEventListener("change", updateMotionControls);
+new MutationObserver(scheduleSlide).observe(cameraButton, { attributes: true, attributeFilter: ["disabled"] });
+
+function updateMotionControls() {
+  toggle.hidden = reducedMotion.matches || !("IntersectionObserver" in window);
+  scheduleSlide();
+}
+
+if ("IntersectionObserver" in window) {
+  const visibility = new IntersectionObserver(([entry]) => {
+    inView = entry.intersectionRatio >= 0.2;
+    scheduleSlide();
+  }, { threshold: 0.2 });
+  visibility.observe(figure);
+}
+controls.hidden = false;
+updateMotionControls();

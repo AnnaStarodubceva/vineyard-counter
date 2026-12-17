@@ -35,25 +35,43 @@
   </dialog>
   <main>
     <section class="hero setup" id="route-setup" aria-labelledby="setup-title">
-      <div class="hero-main">
-        <div class="setup-content">
-          <h1 id="setup-title">Учёт <span>виноградных кустов</span></h1>
-          <div class="quick-controls">
-            <label>Число рядов
-              <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
-            </label>
-            <button type="button" class="primary" id="camera">Включить камеру</button>
+      <div class="hero-stage">
+        <div class="hero-main">
+          <div class="setup-content">
+            <h1 id="setup-title">Учёт <span>виноградных кустов</span></h1>
+            <div class="quick-controls">
+              <label>Число рядов
+                <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
+              </label>
+              <button type="button" class="primary" id="camera">Включить камеру</button>
+            </div>
+            <p class="notice" id="route-note" role="status" hidden></p>
           </div>
-          <p class="notice" id="route-note" role="status" hidden></p>
         </div>
-        <figure class="hero-visual">
-          <picture>
-            <source media="(max-width: 45rem)" srcset="vinea-parcels-mobile.webp">
-            <img class="trace-photo" src="vinea-parcels.webp" width="1360" height="1020" fetchpriority="high" decoding="async" alt="">
-          </picture>
-          <canvas class="trace-ink" aria-hidden="true"></canvas>
-          <figcaption>Два ряда за один проезд</figcaption>
-        </figure>
+        <div class="hero-visual" aria-label="Как работает Vinea" role="group">
+          <figure class="hero-slide" aria-hidden="false">
+            <picture>
+              <source media="(max-width: 45rem)" srcset="vinea-parcels-mobile.webp">
+              <img class="trace-photo" src="vinea-parcels.webp" width="1360" height="1020" fetchpriority="high" decoding="async" alt="">
+            </picture>
+            <canvas class="trace-ink" aria-hidden="true"></canvas>
+            <figcaption>Два ряда за один проезд</figcaption>
+          </figure>
+          <figure class="hero-slide" aria-hidden="true">
+            <img class="scene-photo" src="vinea-trunks.webp" width="1360" height="907" fetchpriority="low" decoding="async" loading="lazy" alt="">
+            <figcaption>Распознавание штамбов камерой</figcaption>
+          </figure>
+          <figure class="hero-slide" aria-hidden="true">
+            <img class="scene-photo lane-photo" src="vinea-lane.webp" width="1360" height="907" fetchpriority="low" decoding="async" loading="lazy" alt="">
+            <figcaption>Подсчёт кустов по ходу движения</figcaption>
+          </figure>
+          <div class="slideshow-controls" aria-label="Управление слайд-шоу" role="group" hidden>
+            <button type="button" class="scene-select" aria-label="Вид сверху" aria-pressed="true"></button>
+            <button type="button" class="scene-select" aria-label="Крупный план лозы" aria-pressed="false"></button>
+            <button type="button" class="scene-select" aria-label="Вид вдоль рядов" aria-pressed="false"></button>
+            <button type="button" class="scene-toggle" aria-label="Приостановить слайд-шоу"><span aria-hidden="true"></span></button>
+          </div>
+        </div>
       </div>
       <div class="setup-shelf">
         <div class="setup-options">
@@ -90,7 +108,11 @@
         </div>
         <div class="camera-body">
           <div class="viewport" id="viewport">
-            <p class="empty-view" id="empty-view"><span class="viewfinder" aria-hidden="true"></span>Камера выключена</p>
+            <div class="empty-view" id="empty-view">
+              <span class="viewfinder" aria-hidden="true"></span>
+              <span>Камера выключена</span>
+              <button type="button" class="camera-start" id="camera-viewport-start">Включить камеру</button>
+            </div>
             <div class="frame" id="frame" hidden>
               <video id="video" muted playsinline aria-label="Видео проезда" hidden></video>
               <img id="photo" alt="Загруженное фото виноградника" hidden>

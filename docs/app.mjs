@@ -120,7 +120,9 @@ function renderAnalysis(selected) {
   get("analysis-controls").hidden = !hasFrame && !hasVideo && !canStop;
   get("open-video").hidden = Boolean(stream);
   get("next-field-pass").hidden = !field;
-  get("camera").disabled = cameraPending || Boolean(stream);
+  const cameraBusy = cameraPending || Boolean(stream);
+  get("camera").disabled = cameraBusy;
+  get("camera-viewport-start").disabled = cameraBusy;
 }
 
 function render() {
@@ -359,15 +361,19 @@ function selectFieldPass(c) {
   return true;
 }
 
-get("camera").addEventListener("click", async () => {
+async function openCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
     message("media-note", "Для камеры откройте приложение по HTTPS или на localhost.", true);
     return;
   }
   const c = config();
   if (!c || c.conflict || !side.value) {
-    if (!side.value) get("mounting").open = true;
     render();
+    if (!c || c.conflict) rows.focus();
+    else {
+      get("mounting").open = true;
+      side.focus();
+    }
     return;
   }
   const request = stopMedia();
@@ -410,8 +416,10 @@ get("camera").addEventListener("click", async () => {
     const detail = error.name === "NotAllowedError" ? "Проверьте разрешение камеры в настройках браузера." : "Проверьте, доступна ли камера на этом устройстве.";
     message("media-note", `Камеру открыть не удалось. ${detail}`, true);
   }
-});
+}
 
+get("camera").addEventListener("click", openCamera);
+get("camera-viewport-start").addEventListener("click", openCamera);
 get("open-video").addEventListener("click", () => videoPicker.click());
 videoPicker.addEventListener("change", () => {
   const [file] = videoPicker.files;

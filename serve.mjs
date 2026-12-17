@@ -21,6 +21,8 @@ const assets = new Map([
   ["vineyard-hero.webp", "image/webp"],
   ["vinea-parcels.webp", "image/webp"],
   ["vinea-parcels-mobile.webp", "image/webp"],
+  ["vinea-trunks.webp", "image/webp"],
+  ["vinea-lane.webp", "image/webp"],
   ["fonts/cormorant-cyrillic.woff2", "font/woff2"],
   ["fonts/cormorant-latin.woff2", "font/woff2"],
   ["fonts/manrope-cyrillic.woff2", "font/woff2"],
