@@ -1,20 +1,21 @@
-export function validRoute(code, rows) {
+export function validRoute(code, rows = null) {
   return typeof code === "string" && /^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)
-    && Number.isInteger(rows) && rows >= 1 && rows <= 200;
+    && (rows === null || (Number.isInteger(rows) && rows >= 1 && rows <= 200));
 }
 
 export function rowForPass(rows, pass, side, lowerSide) {
   const row = pass * 2 - Number(side === lowerSide);
-  return row <= rows ? row : null;
+  return rows === null || row <= rows ? row : null;
 }
 
 export function readTransfer(file) {
-  if (file?.version !== 1 || !validRoute(file.code, file.rows) || !Array.isArray(file.measurements)) {
+  const legacy = file?.version === 1 && Number.isInteger(file.rows);
+  if ((!legacy && file?.version !== 2) || !validRoute(file.code, legacy ? file.rows : null) || !Array.isArray(file.measurements)) {
     throw new Error("Нужен JSON-файл замеров из этого приложения.");
   }
   const measurements = new Map();
   for (const entry of file.measurements) {
-    if (!entry || !Number.isInteger(entry.row) || entry.row < 1 || entry.row > file.rows
+    if (!entry || !Number.isSafeInteger(entry.row) || entry.row < 1 || (legacy && entry.row > file.rows)
       || !Number.isSafeInteger(entry.count) || entry.count < 0 || entry.count > 1_000_000
       || !["left", "right"].includes(entry.side) || !Number.isFinite(Date.parse(entry.savedAt))
       || measurements.has(entry.row)) {
@@ -25,11 +26,12 @@ export function readTransfer(file) {
     if (!["partial", "complete"].includes(status)) throw new Error("Неизвестный статус замера.");
     measurements.set(row, { row, count, side, savedAt, method, status });
   }
-  return { code: file.code, rows: file.rows, measurements };
+  return { code: file.code, rows: legacy ? file.rows : null, measurements };
 }
 
 export function transferData(code, rows, measurements) {
-  return { version: 1, code, rows, measurements: [...measurements.values()].sort((a, b) => a.row - b.row) };
+  const ordered = [...measurements.values()].sort((a, b) => a.row - b.row);
+  return rows === null ? { version: 2, code, measurements: ordered } : { version: 1, code, rows, measurements: ordered };
 }
 
 export function mergeMeasurements(existing, incoming) {
@@ -52,7 +54,9 @@ export function mergeMeasurements(existing, incoming) {
 export function reportCsv(code, rows, measurements) {
   const lines = ["Маршрут;Ряд;Проезд;Кусты;Статус;Метод"];
   const methods = { manual: "Ручной", auto: "Автоматический", mixed: "С ручной правкой" };
-  for (let row = 1; row <= rows; row += 1) {
+  const reportRows = rows === null ? [...measurements.keys()].sort((a, b) => a - b)
+    : Array.from({ length: rows }, (_, index) => index + 1);
+  for (const row of reportRows) {
     const entry = measurements.get(row);
     const count = entry?.count;
     const phase = entry?.status === "partial" ? "Незавершённый замер" : "Обследован";

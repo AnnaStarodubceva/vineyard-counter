@@ -5,7 +5,6 @@ import { detectFrame, loadDetector } from "./vision.mjs";
 
 const get = (id) => document.getElementById(id);
 const route = get("route");
-const rows = get("rows");
 const side = get("side");
 const pass = get("pass");
 const lower = get("lower");
@@ -59,29 +58,16 @@ function message(id, content = "", error = false) {
 }
 
 function config() {
-  const rowCount = rows.valueAsNumber;
-  const code = route.value.trim().toUpperCase() || defaultFieldCode(rowCount);
-  if (!validRoute(code, rowCount)) return null;
+  const code = route.value.trim().toUpperCase() || defaultFieldCode();
+  if (!validRoute(code)) return null;
   const report = readLocal(`report:${code}`);
-  const conflict = report && report.rows !== rowCount;
-  const measurements = report && !conflict ? readTransfer(report).measurements : new Map();
-  const row = side.value ? rowForPass(rowCount, Number(pass.value), side.value, lower.value) : null;
-  return { code, rows: rowCount, row, measurements, conflict };
-}
-
-function setPassOptions(selected) {
-  const lastRow = Number.isInteger(rows.valueAsNumber) && rows.validity.valid ? rows.valueAsNumber : 0;
-  const options = [];
-  for (let first = 1; first <= lastRow; first += 2) {
-    const label = first === lastRow ? `Ряд ${first}` : `Ряды ${first}–${first + 1}`;
-    options.push(new Option(label, Math.ceil(first / 2)));
-  }
-  pass.replaceChildren(...options);
-  if (options.some((option) => option.value === selected)) pass.value = selected;
+  const measurements = report ? readTransfer(report).measurements : new Map();
+  const row = side.value && pass.validity.valid ? rowForPass(null, pass.valueAsNumber, side.value, lower.value) : null;
+  return { code, row, measurements };
 }
 
 function settings() {
-  writeLocal("settings", { version: 2, code: route.value, rows: rows.value, side: side.value, pass: pass.value, lower: lower.value });
+  writeLocal("settings", { version: 3, code: route.value, side: side.value, pass: pass.value, lower: lower.value });
 }
 
 function draftKey(c) {
@@ -127,11 +113,11 @@ function renderAnalysis(selected) {
 
 function render() {
   const c = config();
-  const ready = Boolean(c && !c.conflict);
+  const ready = Boolean(c);
   const selected = ready && c.row !== null;
   const count = selected ? countFor(c) : 0;
   const field = analysis?.mode === "field";
-  for (const control of [route, rows, side, pass, lower]) control.disabled = field || cameraPending;
+  for (const control of [route, side, pass, lower]) control.disabled = field || cameraPending;
   for (const control of [...limits, get("direction")]) control.disabled = field;
   get("mounting-label").textContent = side.value === "left" ? "Левая камера" : side.value === "right" ? "Правая камера" : "Сторона установки телефона";
   get("row-label").textContent = selected ? `Ряд ${c.row}` : "Ряд не выбран";
@@ -143,28 +129,32 @@ function render() {
   get("reset-count").disabled = get("save").disabled;
   renderAnalysis(selected);
   get("export-json").disabled = !ready || c.measurements.size === 0;
-  get("export-csv").disabled = !ready;
+  get("export-csv").disabled = !ready || c.measurements.size === 0;
   get("import-json").disabled = !ready;
   let routeNote = "";
-  if (!c) routeNote = "Укажите число рядов от 1 до 200. Если используете свой код, введите его латиницей.";
-  else if (c.conflict) routeNote = "С этим кодом уже сохранён маршрут с другим числом рядов. Восстановите число рядов или задайте новый код.";
+  if (!c) routeNote = "Введите код маршрута латинскими буквами или цифрами.";
   else if (!side.value) routeNote = "Выберите сторону установки один раз. Телефон запомнит её.";
-  else if (c.row === null) routeNote = "На выбранной стороне в этом проезде нет ряда.";
+  else if (c.row === null) routeNote = "Укажите номер проезда в настройках маршрута.";
   message("route-note", routeNote, !ready);
   const entries = [];
   let total = 0;
   if (ready) {
-    for (let row = 1; row <= c.rows; row += 1) {
-      const measurement = c.measurements.get(row);
-      const measured = measurement?.count;
+    const measurements = [...c.measurements.values()].sort((a, b) => a.row - b.row);
+    for (const { row, count: measured, status } of measurements) {
       const entry = document.createElement("tr");
       entry.insertCell().textContent = row;
       entry.insertCell().textContent = Math.ceil(row / 2);
-      const result = entry.insertCell();
-      result.textContent = measurement?.status === "partial" ? `${measured} · в работе` : measured ?? "Ожидает замера";
-      result.classList.toggle("missing", measured === undefined);
+      entry.insertCell().textContent = status === "partial" ? `${measured} · в работе` : measured;
       entries.push(entry);
-      total += measured ?? 0;
+      total += measured;
+    }
+    if (entries.length === 0) {
+      const entry = document.createElement("tr");
+      const cell = entry.insertCell();
+      cell.colSpan = 3;
+      cell.className = "missing";
+      cell.textContent = "Сохранённых замеров пока нет.";
+      entries.push(entry);
     }
   }
   get("total").textContent = `${total} ${bushForms[plurals.select(total)]}`;
@@ -183,23 +173,19 @@ route.addEventListener("change", () => {
   route.value = route.value.trim().toUpperCase();
   onRouteChange();
 });
-rows.addEventListener("input", () => {
-  setPassOptions(pass.value);
-  onRouteChange();
-});
 side.addEventListener("change", () => {
   get("mounting").open = !side.value;
   onRouteChange();
 });
 lower.addEventListener("change", onRouteChange);
 pass.addEventListener("change", () => {
-  lower.value = lowerSideForPass(Number(pass.value));
+  if (pass.validity.valid) lower.value = lowerSideForPass(pass.valueAsNumber);
   onRouteChange();
 });
 
 function changeTally(delta) {
   const c = config();
-  if (!c || c.conflict || c.row === null) return;
+  if (!c || c.row === null) return;
   adjustDraft(c, delta, "manual");
   message("count-note");
   render();
@@ -209,7 +195,7 @@ get("minus").addEventListener("click", () => changeTally(-1));
 get("plus").addEventListener("click", () => changeTally(1));
 get("reset-count").addEventListener("click", () => {
   const c = config();
-  if (!c || c.conflict || c.row === null || analysis && analysis.mode !== "preview") return;
+  if (!c || c.row === null || analysis && analysis.mode !== "preview") return;
   drafts.set(draftKey(c), 0);
   draftMethods.set(draftKey(c), null);
   message("count-note", "Новый замер начат с нуля.");
@@ -221,7 +207,7 @@ function storeMeasurement(c, status, preferredMethod = "manual") {
     row: c.row, count: countFor(c), side: side.value, savedAt: new Date().toISOString(), status,
     method: draftMethods.has(draftKey(c)) || c.measurements.has(c.row) ? method : preferredMethod,
   });
-  const saved = writeLocal(`report:${c.code}`, transferData(c.code, c.rows, c.measurements));
+  const saved = writeLocal(`report:${c.code}`, transferData(c.code, null, c.measurements));
   drafts.delete(draftKey(c));
   draftMethods.delete(draftKey(c));
   return saved;
@@ -229,7 +215,7 @@ function storeMeasurement(c, status, preferredMethod = "manual") {
 
 get("save").addEventListener("click", () => {
   const c = config();
-  if (!c || c.conflict || c.row === null || analysis && analysis.mode !== "preview") return;
+  if (!c || c.row === null || analysis && analysis.mode !== "preview") return;
   const replaced = c.measurements.has(c.row);
   const saved = storeMeasurement(c, "complete");
   const action = replaced ? "Замер обновлён" : "Замер сохранён";
@@ -250,14 +236,14 @@ function download(filename, content, mime) {
 
 get("export-json").addEventListener("click", () => {
   const c = config();
-  if (!c || c.conflict || c.measurements.size === 0) return;
-  const data = transferData(c.code, c.rows, c.measurements);
+  if (!c || c.measurements.size === 0) return;
+  const data = transferData(c.code, null, c.measurements);
   download(`${c.code}-${side.value}.json`, JSON.stringify(data, null, 2), "application/json");
 });
 get("export-csv").addEventListener("click", () => {
   const c = config();
-  if (!c || c.conflict) return;
-  download(`${c.code}.csv`, reportCsv(c.code, c.rows, c.measurements), "text/csv;charset=utf-8");
+  if (!c) return;
+  download(`${c.code}.csv`, reportCsv(c.code, null, c.measurements), "text/csv;charset=utf-8");
 });
 get("import-json").addEventListener("click", () => measurePicker.click());
 measurePicker.addEventListener("change", async () => {
@@ -268,11 +254,17 @@ measurePicker.addEventListener("change", async () => {
     if (file.size > 1_000_000) throw new Error("Файл замеров слишком большой.");
     const incoming = readTransfer(JSON.parse(await file.text()));
     const c = config();
-    if (!c || c.conflict || incoming.code !== c.code || incoming.rows !== c.rows) {
-      throw new Error("Код маршрута и число рядов в файле должны совпадать с настройками.");
+    const oldDefault = c && !route.value && !c.measurements.size && incoming.rows !== null
+      && incoming.code === defaultFieldCode(incoming.rows);
+    if (!c || (!oldDefault && incoming.code !== c.code)) {
+      throw new Error("Укажите в настройках код маршрута, который записан в файле.");
+    }
+    if (oldDefault) {
+      route.value = incoming.code;
+      settings();
     }
     const { merged, added, conflicts } = mergeMeasurements(c.measurements, incoming.measurements);
-    const saved = writeLocal(`report:${c.code}`, transferData(c.code, c.rows, merged));
+    const saved = writeLocal(`report:${incoming.code}`, transferData(incoming.code, null, merged));
     const conflictNote = conflicts.length ? ` Сохранены прежние значения для рядов ${conflicts.join(", ")}.` : "";
     const storageNote = saved ? "" : " Хранилище недоступно, скачайте замеры до закрытия страницы.";
     message("report-note", `Добавлено замеров: ${added}.${conflictNote}${storageNote}`, !saved || conflicts.length > 0);
@@ -354,11 +346,9 @@ function releaseFieldResources() {
 }
 
 function selectFieldPass(c) {
-  const next = nextFieldPass(c.rows, side.value, c.measurements);
-  if (next === null) return false;
+  const next = nextFieldPass(null, side.value, c.measurements);
   pass.value = String(next);
   lower.value = lowerSideForPass(next);
-  return true;
 }
 
 async function openCamera() {
@@ -367,20 +357,19 @@ async function openCamera() {
     return;
   }
   const c = config();
-  if (!c || c.conflict || !side.value) {
+  if (!c || !side.value) {
     render();
-    if (!c || c.conflict) rows.focus();
-    else {
+    if (!c) {
+      get("route-settings").open = true;
+      route.focus();
+    } else {
       get("mounting").open = true;
       side.focus();
     }
     return;
   }
   const request = stopMedia();
-  if (!selectFieldPass(c)) {
-    message("media-note", "Все ряды этой стороны сохранены. Для нового участка укажите другой код маршрута.");
-    return;
-  }
+  selectFieldPass(c);
   cameraPending = true;
   listenForHeading();
   get("close-video").hidden = false;
@@ -443,7 +432,7 @@ get("close-video").addEventListener("click", () => {
     const c = config();
     if (c?.row) {
       storeMeasurement(c, "complete", "auto");
-      completed = nextFieldPass(c.rows, side.value, c.measurements) === null;
+      completed = true;
     }
   }
   stopMedia();
@@ -509,25 +498,14 @@ function stopAnalysis(note = "", keepBoxes = false, error = false) {
   render();
 }
 
-function followingRow(c) {
-  const next = Number(pass.value) + 1;
-  return rowForPass(c.rows, next, side.value, lowerSideForPass(next));
-}
-
 function advanceField(run, c, manual = false) {
   storeMeasurement(c, "complete", "auto");
-  if (!selectFieldPass(config())) {
-    stopMedia();
-    message("ai-note", "Учёт этой стороны завершён. Замеры сохранены в отчёте.");
-    get("field-report").scrollIntoView({ block: "nearest" });
-    return false;
-  }
+  selectFieldPass(c);
   run.counter = new CrossingCounter();
   run.observed = false;
   if (manual) run.turns = new PassTurns();
   message("ai-note", `Ряд ${c.row} сохранён. Подсчёт продолжается.`);
   render();
-  return true;
 }
 
 function countFieldFrame(run, boxes, time, zone) {
@@ -536,13 +514,13 @@ function countFieldFrame(run, boxes, time, zone) {
   const now = performance.now();
   const heading = cameraSensors && now - cameraSensors.tick < 1500 ? cameraSensors.heading : null;
   const seen = boxes.some((box) => box.score >= zone.startScore && withinZone(box, zone));
-  const phase = run.turns.update({ heading, time, seen, finalPass: followingRow(c) === null });
+  const phase = run.turns.update({ heading, time, seen });
   if (phase === "turn") {
     paintBoxes();
     message("ai-note", "Разворот. Счёт приостановлен.");
     return;
   }
-  if (phase === "advance" && !advanceField(run, c)) return;
+  if (phase === "advance") advanceField(run, c);
   if (phase === "resume") run.counter = new CrossingCounter();
   const current = phase === "advance" ? config() : c;
   const { crossings, tracks } = run.counter.update(boxes, time, zone);
@@ -562,7 +540,7 @@ async function analyze(mode) {
   if (analysis) return;
   const media = activeMedia();
   const c = config();
-  if (!media || (mode !== "preview" && (media !== video || !c || c.conflict || c.row === null || video.ended))) return;
+  if (!media || (mode !== "preview" && (media !== video || !c || c.row === null || video.ended))) return;
   const run = { mode, media };
   analysis = run;
   render();
@@ -705,10 +683,14 @@ window.addEventListener("appinstalled", () => {
 });
 
 const saved = readLocal("settings");
-if (saved && validRoute(saved.code || defaultFieldCode(Number(saved.rows)), Number(saved.rows))) {
-  const legacyDemo = saved.version !== 2 && saved.code === "DEMO-01" && !readLocal("report:DEMO-01");
-  route.value = legacyDemo ? "" : saved.code;
-  rows.value = saved.rows;
+if (saved && validRoute(saved.code || defaultFieldCode())) {
+  const legacyDemo = ![2, 3].includes(saved.version) && saved.code === "DEMO-01" && !readLocal("report:DEMO-01");
+  const oldRows = Number(saved.rows);
+  const oldDefault = validRoute(defaultFieldCode(), oldRows) ? defaultFieldCode(oldRows) : null;
+  const oldReport = oldDefault && readLocal(`report:${oldDefault}`);
+  route.value = legacyDemo ? "" : saved.code || (oldReport ? oldDefault : "");
+  pass.value = saved.pass ?? "1";
+  if (!pass.validity.valid) pass.value = "1";
   if (["left", "right"].includes(saved.side)) side.value = saved.side;
   if (["left", "right"].includes(saved.lower)) lower.value = saved.lower;
 }
@@ -721,7 +703,6 @@ if (["left", "right"].includes(phone)) {
   history.replaceState(null, "", url);
 }
 get("mounting").open = !side.value;
-setPassOptions(saved?.pass);
 loadGuide();
 render();
 if ("serviceWorker" in navigator) {

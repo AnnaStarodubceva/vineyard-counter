@@ -10,13 +10,14 @@
   <link rel="apple-touch-icon" href="vinea-192.png">
   <link rel="stylesheet" href="styles.css">
   <script src="vineyard-trace.mjs" type="module"></script>
-  <script src="title-tendril.mjs" type="module"></script>
   <script src="app.mjs" type="module"></script>
 </head>
 <body id="page-top">
   <header class="page-header">
     <div class="top-bar">
-      <a class="brand" href="#page-top" aria-label="VineaVision"><img src="vinea-192.png" alt="" width="44" height="44"><span>VineaVision</span></a>
+      <a class="brand" href="#page-top" aria-label="VineaVision">
+        <span class="brand-initial" aria-hidden="true">V<img src="vinea-192.png" alt="" width="192" height="192"></span><span>ineaVision</span>
+      </a>
       <nav class="top-nav" aria-label="Разделы приложения">
         <a href="#route-setup">Маршрут</a>
         <a href="#field-camera">Камера</a>
@@ -40,16 +41,9 @@
         <div class="hero-main">
           <div class="setup-content">
             <h1 id="setup-title"><span class="title-main">Учёт</span>
-              <span class="title-line">
-                <span class="title-label">виноградных кустов</span>
-                <img class="title-sprig" src="title-sprig.webp" width="360" height="540" fetchpriority="low" decoding="async" alt="">
-                <canvas class="title-tendril" aria-hidden="true"></canvas>
-              </span>
+              <span class="title-line">виноградных кустов</span>
             </h1>
             <div class="quick-controls">
-              <label>Число рядов
-                <input id="rows" type="number" min="1" max="200" step="1" value="6" inputmode="numeric" required>
-              </label>
               <button type="button" class="primary" id="camera">Включить камеру</button>
             </div>
             <p class="notice" id="route-note" role="status" hidden></p>
@@ -94,10 +88,10 @@
             <summary>Настройки маршрута</summary>
             <div class="fields">
               <label>Код маршрута
-                <input id="route" placeholder="По дате и числу рядов" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
+                <input id="route" placeholder="По дате" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
               </label>
               <label>Проезд для проверки записи
-                <select id="pass"></select>
+                <input id="pass" type="number" min="1" max="4503599627370495" step="1" value="1" inputmode="numeric" required>
               </label>
               <label class="wide">Ряд с меньшим номером по ходу движения
                 <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>

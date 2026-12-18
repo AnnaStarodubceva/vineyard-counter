@@ -22,17 +22,18 @@ export function lowerSideForPass(pass) {
 }
 
 export function nextFieldPass(rows, side, measurements) {
-  for (let pass = 1; pass <= Math.ceil(rows / 2); pass += 1) {
+  const limit = rows === null ? measurements.size + 1 : Math.ceil(rows / 2);
+  for (let pass = 1; pass <= limit; pass += 1) {
     const row = rowForPass(rows, pass, side, lowerSideForPass(pass));
     if (row !== null && measurements.get(row)?.status !== "complete") return pass;
   }
   return null;
 }
 
-export function defaultFieldCode(rows, date = new Date()) {
+export function defaultFieldCode(rows = null, date = new Date()) {
   const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((value) => String(value).padStart(2, "0")).join("");
-  return `FIELD-${day}-${rows}`;
+  return rows === null ? `FIELD-${day}` : `FIELD-${day}-${rows}`;
 }
 
 export class PassTurns {
