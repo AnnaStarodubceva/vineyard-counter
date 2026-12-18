@@ -2,6 +2,7 @@ import { mergeMeasurements, readTransfer, reportCsv, rowForPass, transferData, v
 import { cameraHeading, defaultFieldCode, lowerSideForPass, nextFieldPass, PassTurns } from "./field-route.mjs";
 import { CrossingCounter, withinZone } from "./tracking.mjs";
 import { detectFrame, loadDetector } from "./vision.mjs";
+import { createSharedReport, mergeSharedMeasurements, sharedReportUrl } from "./shared-report.mjs";
 
 const get = (id) => document.getElementById(id);
 const route = get("route");
@@ -29,6 +30,7 @@ let analysis;
 let cameraPending = false;
 let cameraSensors;
 let screenLock;
+let sharedReport;
 
 function readLocal(key) {
   if (volatile.has(key)) return volatile.get(key);
@@ -167,6 +169,7 @@ function onRouteChange() {
   message("report-note");
   settings();
   render();
+  sharedReport?.selectRoute(config());
 }
 
 route.addEventListener("change", () => {
@@ -208,6 +211,7 @@ function storeMeasurement(c, status, preferredMethod = "manual") {
     method: draftMethods.has(draftKey(c)) || c.measurements.has(c.row) ? method : preferredMethod,
   });
   const saved = writeLocal(`report:${c.code}`, transferData(c.code, null, c.measurements));
+  sharedReport?.queue(c.code, [c.measurements.get(c.row)]);
   drafts.delete(draftKey(c));
   draftMethods.delete(draftKey(c));
   return saved;
@@ -265,6 +269,8 @@ measurePicker.addEventListener("change", async () => {
     }
     const { merged, added, conflicts } = mergeMeasurements(c.measurements, incoming.measurements);
     const saved = writeLocal(`report:${incoming.code}`, transferData(incoming.code, null, merged));
+    sharedReport?.selectRoute(config());
+    sharedReport?.queue(incoming.code, [...merged.values()]);
     const conflictNote = conflicts.length ? ` Сохранены прежние значения для рядов ${conflicts.join(", ")}.` : "";
     const storageNote = saved ? "" : " Хранилище недоступно, скачайте замеры до закрытия страницы.";
     message("report-note", `Добавлено замеров: ${added}.${conflictNote}${storageNote}`, !saved || conflicts.length > 0);
@@ -705,6 +711,29 @@ if (["left", "right"].includes(phone)) {
 get("mounting").open = !side.value;
 loadGuide();
 render();
+if (location.origin === new URL(sharedReportUrl).origin) {
+  sharedReport = createSharedReport({
+    readQueue: () => readLocal("sync-outbox") ?? {},
+    writeQueue: (queue) => writeLocal("sync-outbox", queue),
+    setStatus: (status, error) => message("shared-report-status", status, error),
+    receive(data) {
+      const incoming = readTransfer(data);
+      const key = `report:${incoming.code}`;
+      const savedReport = readLocal(key);
+      const measurements = savedReport ? readTransfer(savedReport).measurements : new Map();
+      if (mergeSharedMeasurements(measurements, incoming.measurements)) {
+        writeLocal(key, transferData(incoming.code, null, measurements));
+        if (config()?.code === incoming.code) render();
+      }
+    },
+  });
+  message("shared-report-status", "Подключаем общий отчёт…");
+  sharedReport.selectRoute(config());
+} else {
+  const link = get("shared-report-link");
+  link.href = sharedReportUrl;
+  link.hidden = false;
+}
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {
     message("media-note", "Автономный режим пока недоступен. Проверьте подключение и перезагрузите страницу.");

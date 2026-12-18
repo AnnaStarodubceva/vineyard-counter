@@ -373,6 +373,14 @@ th { position: sticky; top: 0; background: #f0e3cc; font-size: .81rem; font-weig
 tr:last-child td { border-bottom: 0; }
 tbody tr:nth-child(even) { background: #faf4e7; }
 td.missing { color: var(--muted); }
+.report-sync-link {
+  display: inline-flex;
+  margin-top: .65rem;
+  padding-block: .35rem;
+  color: var(--plum);
+  font-weight: 750;
+  text-underline-offset: .16em;
+}
 dialog { border: 1px solid var(--line); border-radius: .85rem; color: var(--ink); background: var(--cream); padding: 1.35rem; width: min(31rem, calc(100vw - 2rem)); }
 dialog p, dialog .actions { margin-top: .88rem; }
 dialog::backdrop { background: #261222c4; }

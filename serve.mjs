@@ -11,6 +11,7 @@ const assets = new Map([
   ["image-input.mjs", "text/javascript; charset=utf-8"],
   ["field-route.mjs", "text/javascript; charset=utf-8"],
   ["vineyard-trace.mjs", "text/javascript; charset=utf-8"],
+  ["shared-report.mjs", "text/javascript; charset=utf-8"],
   ["yolo.mjs", "text/javascript; charset=utf-8"],
   ["sw.js", "text/javascript; charset=utf-8"],
   ["manifest.webmanifest", "application/manifest+json; charset=utf-8"],
