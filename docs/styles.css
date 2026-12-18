@@ -105,17 +105,17 @@ button:disabled { opacity: .48; cursor: default; }
 }
 .brand-initial {
   position: relative;
-  flex: 0 0 .86em;
+  flex: 0 0 .68em;
   height: .9em;
   overflow: hidden;
   color: transparent;
 }
 .brand-initial img {
   position: absolute;
-  top: -.22em;
-  left: -.25em;
-  width: 1.33em;
-  height: 1.33em;
+  top: -.045em;
+  left: -.193em;
+  width: 1.03em;
+  height: 1.03em;
   mix-blend-mode: lighten;
 }
 .top-nav { display: flex; align-items: center; gap: clamp(1rem, 3.5vw, 2.7rem); }
@@ -134,14 +134,18 @@ button:disabled { opacity: .48; cursor: default; }
   pointer-events: none;
 }
 .setup-content { width: min(50%, 38rem); min-width: 0; pointer-events: auto; }
-.hero h1 { text-shadow: 0 2px 28px #271327b8; font: 600 clamp(4.1rem, 8.3vw, 7.6rem)/.78 var(--serif); letter-spacing: -.05em; }
+.hero h1 { position: relative; isolation: isolate; text-shadow: 0 2px 28px #271327b8; font: 600 clamp(4.1rem, 8.3vw, 7.6rem)/.78 var(--serif); letter-spacing: -.05em; }
 .title-main {
+  position: relative;
+  z-index: 1;
   display: block;
   font-family: Prata, var(--serif);
   font-weight: 400;
   letter-spacing: -.07em;
 }
 .title-line {
+  position: relative;
+  z-index: 1;
   display: block;
   width: fit-content;
   max-width: 100%;
@@ -151,6 +155,15 @@ button:disabled { opacity: .48; cursor: default; }
   font-style: italic;
   line-height: 1.02;
   letter-spacing: -.023em;
+}
+.headline-vine {
+  position: absolute;
+  z-index: 0;
+  top: -1.95rem;
+  left: -.65rem;
+  width: calc(100% + 1.3rem);
+  height: calc(100% + 3.45rem);
+  pointer-events: none;
 }
 .quick-controls { margin-top: clamp(1.4rem, 3vw, 2.35rem); }
 .quick-controls button { min-height: 3.25rem; min-width: 13.5rem; font-size: 1rem; }
@@ -188,7 +201,9 @@ button:disabled { opacity: .48; cursor: default; }
 .hero-slide { overflow: hidden; opacity: 0; }
 .hero-slide[aria-hidden="false"] { opacity: 1; z-index: 1; }
 .trace-photo, .scene-photo { object-fit: cover; object-position: center; display: block; }
-.lane-photo { object-position: 75% center; }
+.trunks-photo { object-position: 69% center; }
+.lane-photo { object-position: 80% center; }
+.lane-frame { transform-origin: 76% 46%; }
 .trace-ink { pointer-events: none; }
 .hero-slide[aria-hidden="true"] figcaption { visibility: hidden; }
 .hero-slide figcaption, .slideshow-controls {
@@ -391,24 +406,11 @@ dialog::backdrop { background: #261222c4; }
   .title-line { animation: title-arrive .95s .18s ease-out both; }
   .hero-slide { transition: opacity 1.35s ease-in-out; }
   .hero-visual:not([data-paused]) .hero-slide[aria-hidden="false"] .flyover { will-change: transform, opacity; }
-  .trunks-photo { animation: track-along-vines 12s ease-in-out infinite alternate; }
-  .lane-photo { transform-origin: 74% 43%; animation: glide-down-lane 14s ease-in-out infinite alternate; }
-  .hero-slide[aria-hidden="true"] .scene-photo, .hero-visual[data-paused] .scene-photo {
-    animation-play-state: paused;
-  }
   .camera.is-live .current-count::after { animation: live-breath 3.6s ease-in-out infinite; }
 }
 @keyframes title-arrive {
   from { opacity: .75; transform: translateY(.12em); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes track-along-vines {
-  from { transform: translateX(-3%) scale(1.12); }
-  to { transform: translateX(4%) scale(1.22); }
-}
-@keyframes glide-down-lane {
-  from { transform: scale(1.04); }
-  to { transform: scale(1.24); }
 }
 @keyframes live-breath {
   0%, 100% { opacity: 1; }
