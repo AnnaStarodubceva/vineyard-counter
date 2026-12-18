@@ -100,22 +100,20 @@ button:disabled { opacity: .48; cursor: default; }
 .brand, .top-nav a { text-decoration: none; }
 .brand {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   font: 600 clamp(2.05rem, 4vw, 2.65rem)/.9 var(--serif);
 }
 .brand-initial {
   position: relative;
-  flex: 0 0 .68em;
-  height: .9em;
-  overflow: hidden;
   color: transparent;
 }
 .brand-initial img {
   position: absolute;
-  top: -.045em;
-  left: -.193em;
-  width: 1.03em;
-  height: 1.03em;
+  /* Match the letter in the icon to the Cormorant V, leaving room for its leaf. */
+  top: -.27em;
+  left: -.23em;
+  width: 1.16em;
+  height: 1.31em;
   mix-blend-mode: lighten;
 }
 .top-nav { display: flex; align-items: center; gap: clamp(1rem, 3.5vw, 2.7rem); }
