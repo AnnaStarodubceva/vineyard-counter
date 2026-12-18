@@ -325,15 +325,14 @@ function animateHeadlineVine() {
   const title = document.querySelector("#setup-title");
   const first = title.querySelector(".title-main");
   const second = title.querySelector(".title-line");
-  const underlineLeaves = [
-    { at: .45, angle: .49, size: .22 },
-    { at: .65, angle: -.27, size: .20 },
-    { at: .76, angle: .56, size: .25 },
-  ];
-  const curlLeaves = [
-    { at: .36, angle: -1.06, size: .26 },
-    { at: .59, angle: -1.58, size: .44 },
-    { at: .79, angle: -.94, size: .36 },
+  const samplesPerCurve = 24;
+  const leafPositions = [
+    { curve: 0, along: .76, angle: .49, size: .22 },
+    { curve: 1, along: .34, angle: .61, size: .23 },
+    { curve: 2, along: .52, angle: -.18, size: .25 },
+    { curve: 3, along: .60, angle: -1.05, size: .24 },
+    { curve: 8, along: .36, angle: -1.21, size: .43 },
+    { curve: 8, along: .76, angle: -.88, size: .32 },
   ];
   let art;
   let progress = 0;
@@ -357,8 +356,8 @@ function animateHeadlineVine() {
     const points = [start];
     for (const [firstControl, secondControl, end] of curves) {
       const segmentStart = points.at(-1);
-      for (let i = 1; i <= 24; i += 1) {
-        const t = i / 24;
+      for (let i = 1; i <= samplesPerCurve; i += 1) {
+        const t = i / samplesPerCurve;
         const s = 1 - t;
         points.push(segmentStart.map((value, axis) => (
           s ** 3 * value + 3 * s ** 2 * t * firstControl[axis]
@@ -377,29 +376,31 @@ function animateHeadlineVine() {
     const u = b.height;
     if (!u) return;
     const left = b.left - bounds.left + .10 * u;
-    const right = Math.min(bounds.width - .14 * u, b.right - bounds.left + .36 * u);
-    const bottom = Math.min(bounds.height - .28 * u, b.bottom - bounds.top + .08 * u);
+    const right = Math.min(bounds.width - .40 * u, b.right - bounds.left + .46 * u);
+    const bottom = Math.min(bounds.height - .28 * u, b.bottom - bounds.top + .17 * u);
     const width = right - left;
-    const underline = sampleCurves([left, bottom - .01 * u], [
-      [[left + .19 * width, bottom + .11 * u], [left + .37 * width, bottom - .13 * u], [left + .56 * width, bottom - .045 * u]],
-      [[left + .73 * width, bottom + .055 * u], [right - .64 * u, bottom + .16 * u], [right - .23 * u, bottom - .12 * u]],
-      [[right + .05 * u, bottom - .32 * u], [right + .035 * u, bottom - .60 * u], [right - .13 * u, bottom - .61 * u]],
-      [[right - .32 * u, bottom - .64 * u], [right - .36 * u, bottom - .37 * u], [right - .19 * u, bottom - .42 * u]],
-    ]);
+    const gap = b.top - bounds.top - .06 * u;
+    const edge = a.right - bounds.left + .10 * u;
+    const foot = a.bottom - bounds.top - .26 * u;
+    const cap = foot - .97 * u;
+    const grapeStem = [edge + 1.53 * u, cap - .28 * u];
 
-    // Curl around the right edge of the first word. Keep the fruit in the space above the second line.
-    const edge = a.right - bounds.left;
-    const foot = a.bottom - bounds.top - .15 * u;
-    const cap = foot - .77 * u;
-    const curl = sampleCurves([edge - .28 * u, foot - .04 * u], [
-      [[edge + .36 * u, foot + .20 * u], [edge + .61 * u, cap + .41 * u], [edge + .28 * u, cap + .11 * u]],
-      [[edge + .04 * u, cap - .11 * u], [edge - .32 * u, cap - .21 * u], [edge + .08 * u, cap - .29 * u]],
-      [[edge + .54 * u, cap - .38 * u], [edge + .96 * u, cap - .43 * u], [edge + 1.34 * u, cap - .30 * u]],
-      [[edge + 1.69 * u, cap - .18 * u], [edge + 2.01 * u, cap + .10 * u], [edge + 2.06 * u, cap - .19 * u]],
-      [[edge + 2.11 * u, cap - .43 * u], [edge + 1.81 * u, cap - .48 * u], [edge + 1.83 * u, cap - .31 * u]],
+    // The same path rises outside the second line and crosses the gap before turning around the т.
+    const vine = sampleCurves([left, bottom - .01 * u], [
+      [[left + .19 * width, bottom + .11 * u], [left + .37 * width, bottom - .13 * u], [left + .56 * width, bottom - .045 * u]],
+      [[left + .73 * width, bottom + .055 * u], [right - .59 * u, bottom + .12 * u], [right - .20 * u, bottom - .28 * u]],
+      [[right + .07 * u, bottom - .56 * u], [right + .11 * u, gap + .24 * u], [right - .16 * u, gap + .07 * u]],
+      [[right - .53 * u, gap - .16 * u], [edge + 1.06 * u, gap - .17 * u], [edge + .58 * u, gap - .11 * u]],
+      [[edge + .26 * u, gap - .05 * u], [edge - .16 * u, foot + .09 * u], [edge - .16 * u, foot - .10 * u]],
+      [[edge - .16 * u, foot - .29 * u], [edge + .37 * u, foot - .29 * u], [edge + .33 * u, cap + .30 * u]],
+      [[edge + .30 * u, cap + .04 * u], [edge + .21 * u, cap - .035 * u], [edge + .03 * u, cap - .11 * u]],
+      [[edge - .15 * u, cap - .185 * u], [edge - .24 * u, cap - .33 * u], [edge - .02 * u, cap - .39 * u]],
+      [[edge + .40 * u, cap - .50 * u], [edge + 1.07 * u, cap - .50 * u], grapeStem],
     ]);
-    const grapesAt = .70;
-    const grapeStem = pointOnPath(curl, grapesAt);
+    const leaves = leafPositions.map(({ curve, along, angle, size }) => {
+      const sample = curve * samplesPerCurve + Math.round(along * samplesPerCurve);
+      return { at: vine.distances[sample] / vine.length, angle, size };
+    });
     const grapeUnit = Math.max(0, Math.min(u, (b.top - bounds.top - grapeStem[1] - .06 * u) / .81));
 
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -411,7 +412,7 @@ function animateHeadlineVine() {
     gold.addColorStop(.38, "#dcb778");
     gold.addColorStop(.71, "#c5975a");
     gold.addColorStop(1, "#f0d29a");
-    art = { width: bounds.width, height: bounds.height, underline, curl, grapeStem, grapesAt, grapeUnit, unit: u, gold };
+    art = { width: bounds.width, height: bounds.height, vine, leaves, grapeStem, grapeUnit, unit: u, gold };
     paint();
   }
 
@@ -499,21 +500,21 @@ function animateHeadlineVine() {
     ctx.restore();
   }
 
-  function paintVine(path, growth, leaves, weight) {
+  function paintVine(growth) {
     if (!growth) return;
-    const { unit, gold } = art;
-    const tip = strokePath(ctx, path, growth, (point) => point);
+    const { vine, leaves, unit, gold } = art;
+    const tip = strokePath(ctx, vine, growth, (point) => point);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(1.45, unit * (weight + .016));
+    ctx.lineWidth = Math.max(1.45, unit * .039);
     ctx.strokeStyle = "#381d23a8";
     ctx.stroke();
-    ctx.lineWidth = Math.max(.9, unit * weight);
+    ctx.lineWidth = Math.max(.9, unit * .023);
     ctx.strokeStyle = gold;
     ctx.stroke();
     for (const { at, angle, size } of leaves) {
-      const amount = ease(Math.max(0, Math.min(1, (growth - at) / .16)));
-      if (amount) leaf(pointOnPath(path, at), unit * size, angle, amount);
+      const amount = ease(Math.max(0, Math.min(1, (growth - at) / Math.min(.105, 1 - at))));
+      if (amount) leaf(pointOnPath(vine, at), unit * size, angle, amount);
     }
     if (growth < 1) {
       ctx.fillStyle = "#f6dba1";
@@ -525,13 +526,11 @@ function animateHeadlineVine() {
 
   function paint() {
     if (!art) return;
-    const { width, height, underline, curl, grapeStem, grapesAt, grapeUnit } = art;
+    const { width, height, grapeStem, grapeUnit } = art;
     ctx.clearRect(0, 0, width, height);
-    const sweep = Math.min(1, progress / .67);
-    const wrap = Math.max(0, Math.min(1, (progress - .19) / .77));
-    paintVine(underline, sweep, underlineLeaves, .021);
-    paintVine(curl, wrap, curlLeaves, .026);
-    const fruit = ease(Math.max(0, Math.min(1, (wrap - grapesAt) / .29)));
+    const fruitStarts = .84;
+    paintVine(ease(Math.min(1, progress / fruitStarts)));
+    const fruit = ease(Math.max(0, (progress - fruitStarts) / (1 - fruitStarts)));
     if (fruit && grapeUnit) grapes(grapeStem, grapeUnit, fruit);
   }
 
@@ -556,8 +555,8 @@ function animateHeadlineVine() {
     let startTime;
     const tick = (time) => {
       startTime ??= time;
-      const amount = Math.max(0, Math.min(1, (time - startTime - 380) / 3160));
-      progress = ease(amount);
+      const amount = Math.max(0, Math.min(1, (time - startTime - 380) / 4020));
+      progress = amount;
       paint();
       if (amount < 1) raf = requestAnimationFrame(tick);
       else canvas.dataset.growth = "complete";

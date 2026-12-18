@@ -157,10 +157,10 @@ button:disabled { opacity: .48; cursor: default; }
 .headline-vine {
   position: absolute;
   z-index: 0;
-  top: -1.95rem;
+  top: -2.45rem;
   left: -.65rem;
   width: calc(100% + 1.3rem);
-  height: calc(100% + 3.45rem);
+  height: calc(100% + 4.5rem);
   pointer-events: none;
 }
 .quick-controls { margin-top: clamp(1.4rem, 3vw, 2.35rem); }
