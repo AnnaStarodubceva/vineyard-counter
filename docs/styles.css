@@ -132,18 +132,14 @@ button:disabled { opacity: .48; cursor: default; }
   pointer-events: none;
 }
 .setup-content { width: min(50%, 38rem); min-width: 0; pointer-events: auto; }
-.hero h1 { position: relative; isolation: isolate; text-shadow: 0 2px 28px #271327b8; font: 600 clamp(4.1rem, 8.3vw, 7.6rem)/.78 var(--serif); letter-spacing: -.05em; }
+.hero h1 { text-shadow: 0 2px 28px #271327b8; font: 600 clamp(4.1rem, 8.3vw, 7.6rem)/.78 var(--serif); letter-spacing: -.05em; }
 .title-main {
-  position: relative;
-  z-index: 1;
   display: block;
   font-family: Prata, var(--serif);
   font-weight: 400;
   letter-spacing: -.07em;
 }
 .title-line {
-  position: relative;
-  z-index: 1;
   display: block;
   width: fit-content;
   max-width: 100%;
@@ -153,15 +149,6 @@ button:disabled { opacity: .48; cursor: default; }
   font-style: italic;
   line-height: 1.02;
   letter-spacing: -.023em;
-}
-.headline-vine {
-  position: absolute;
-  z-index: 0;
-  top: -2.45rem;
-  left: -.65rem;
-  width: calc(100% + 1.3rem);
-  height: calc(100% + 4.5rem);
-  pointer-events: none;
 }
 .quick-controls { margin-top: clamp(1.4rem, 3vw, 2.35rem); }
 .quick-controls button { min-height: 3.25rem; min-width: 13.5rem; font-size: 1rem; }
