@@ -1,9 +1,10 @@
 const prefix = `vineyard:${self.registration.scope}:`;
-const version = `${prefix}v28`;
+const version = `${prefix}v29`;
 const shell = [
   "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
   "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest?v=2", "./vinea-192.png", "./vinea-512.png?v=2", "./vinea-parcels.webp",
   "./vineyard-trace.mjs", "./shared-report.mjs", "./vinea-parcels-mobile.webp", "./vinea-trunks.webp", "./vinea-lane.webp",
+  "./route-workspace.mjs", "./qrcode.mjs",
   "./fonts/cormorant-italic-cyrillic.woff2", "./fonts/prata-cyrillic.woff2",
   "./fonts/cormorant-cyrillic.woff2", "./fonts/cormorant-latin.woff2", "./fonts/manrope-cyrillic.woff2", "./fonts/manrope-latin.woff2",
   "./inference/model.json", "./inference/vine-trunk-yolov2.onnx",

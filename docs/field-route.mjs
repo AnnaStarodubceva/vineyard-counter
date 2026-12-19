@@ -21,9 +21,9 @@ export function lowerSideForPass(pass) {
   return pass % 2 === 1 ? "left" : "right";
 }
 
-export function nextFieldPass(rows, side, measurements) {
-  const limit = rows === null ? measurements.size + 1 : Math.ceil(rows / 2);
-  for (let pass = 1; pass <= limit; pass += 1) {
+export function nextFieldPass(rows, side, measurements, first = 1) {
+  const limit = rows === null ? first + measurements.size : Math.ceil(rows / 2);
+  for (let pass = first; pass <= limit; pass += 1) {
     const row = rowForPass(rows, pass, side, lowerSideForPass(pass));
     if (row !== null && measurements.get(row)?.status !== "complete") return pass;
   }

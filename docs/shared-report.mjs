@@ -17,7 +17,8 @@ export function mergeSharedMeasurements(local, remote) {
   let changed = false;
   for (const [row, measurement] of remote) {
     const current = local.get(row);
-    if (!current || compareMeasurements(measurement, current) > 0) {
+    const comparison = current ? compareMeasurements(measurement, current) : 1;
+    if (comparison > 0 || comparison === 0 && JSON.stringify(current) !== JSON.stringify(measurement)) {
       local.set(row, measurement);
       changed = true;
     }
@@ -25,7 +26,7 @@ export function mergeSharedMeasurements(local, remote) {
   return changed;
 }
 
-export function createSharedReport({ readQueue, writeQueue, receive, setStatus }) {
+export function createSharedReport({ readQueue, writeQueue, receive, setStatus, device, membership = () => null }) {
   let activeRoute;
   let running = false;
   let timer;
@@ -50,6 +51,8 @@ export function createSharedReport({ readQueue, writeQueue, receive, setStatus }
   }
 
   function queue(code, measurements) {
+    const team = membership(code);
+    if (team?.role === "operator") measurements = measurements.filter((entry) => entry.side === team.side);
     if (!measurements.length) return;
     const pending = readQueue();
     const entries = pending[code] ??= {};
@@ -83,6 +86,8 @@ export function createSharedReport({ readQueue, writeQueue, receive, setStatus }
   }
 
   async function exchange(code, measurements) {
+    const team = membership(code);
+    const allowed = team?.role === "operator" ? measurements.filter((entry) => entry.side === team.side) : measurements;
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), 12_000);
     try {
@@ -90,7 +95,7 @@ export function createSharedReport({ readQueue, writeQueue, receive, setStatus }
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, measurements }),
+        body: JSON.stringify({ code, device, member: team?.role === "operator", measurements: allowed }),
         signal: controller.signal,
         redirect: "error",
       });

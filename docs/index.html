@@ -45,9 +45,16 @@
               <span class="title-line">виноградных кустов</span>
             </h1>
             <div class="quick-controls">
-              <button type="button" class="primary" id="camera">Включить камеру</button>
+              <button type="button" class="primary" id="camera">Начать проезд</button>
+              <button type="button" id="play-demo">Попробовать демо</button>
+            </div>
+            <div class="start-context">
+              <span id="active-route"></span>
+              <a href="#mounting" id="quick-setup">Настроить проезд</a>
+              <a id="shared-report-link" hidden>Открыть общий отчёт</a>
             </div>
             <p class="notice" id="route-note" role="status" hidden></p>
+            <p class="notice" id="pair-camera-state" role="status" hidden></p>
           </div>
         </div>
         <div class="hero-visual" aria-label="Как работает VineaVision" role="group">
@@ -97,15 +104,20 @@
               <label>Код маршрута
                 <input id="route" placeholder="По дате" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" autocomplete="off" spellcheck="false">
               </label>
-              <label>Проезд для проверки записи
+              <label>Номер проезда
                 <input id="pass" type="number" min="1" max="4503599627370495" step="1" value="1" inputmode="numeric" required>
               </label>
               <label class="wide">Ряд с меньшим номером по ходу движения
                 <select id="lower"><option value="left">Слева</option><option value="right">Справа</option></select>
               </label>
             </div>
-            <p class="hint">Для второго участка в тот же день укажите новый общий код на обоих телефонах.</p>
-            <button type="button" id="next-field-pass" hidden>Следующий проезд вручную</button>
+            <div class="actions route-actions">
+              <button type="button" id="new-route">Новый участок</button>
+              <button type="button" id="route-history">История участков</button>
+              <button type="button" id="pair-phone" hidden>Подключить второй телефон</button>
+            </div>
+            <p class="notice" id="pair-status" role="status" hidden></p>
+            <p class="notice" id="shared-report-status" role="status" hidden></p>
           </details>
         </div>
       </div>
@@ -115,6 +127,7 @@
       <section class="panel camera" id="field-camera" aria-labelledby="camera-title">
         <div class="section-header camera-heading">
           <h2 id="camera-title">Камера</h2>
+          <span id="field-state" class="field-state" role="status" hidden></span>
         </div>
         <div class="camera-body">
           <div class="viewport" id="viewport">
@@ -133,11 +146,14 @@
           <div class="camera-metrics">
             <span class="row-label" id="row-label">Ряд не выбран</span>
             <span class="current-count"><output id="tally" aria-label="Количество кустов" aria-live="polite">0</output> <span id="tally-unit">кустов</span></span>
+            <span id="crossing-tick" class="crossing-tick" aria-hidden="true" hidden></span>
           </div>
         </div>
         <div class="actions media-actions">
           <button type="button" id="open-video">Открыть фото или видео</button>
           <button type="button" id="close-video" hidden>Закрыть</button>
+          <button type="button" id="pause-field" hidden>Пауза</button>
+          <button type="button" id="next-field-pass" hidden>Следующий проезд</button>
           <input type="file" id="video-file" accept="image/*,video/*,.mov,.mp4" hidden>
         </div>
         <div class="actions ai-actions" id="analysis-controls" hidden>
@@ -179,8 +195,12 @@
           <h2 id="report-title">Отчёт по рядам</h2>
           <span class="row-label" id="total">0 кустов</span>
         </div>
+        <div class="report-tools">
+          <p id="report-context"></p>
+          <label class="report-filter"><input type="checkbox" id="review-only"> Требуют проверки <span id="review-count"></span></label>
+        </div>
         <div class="table-wrap">
-          <table><thead><tr><th scope="col">Ряд</th><th scope="col">Проезд</th><th scope="col">Кусты</th></tr></thead><tbody id="results"></tbody></table>
+          <table><thead><tr><th scope="col">Ряд</th><th scope="col">Проезд</th><th scope="col">Кусты</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead><tbody id="results"></tbody></table>
         </div>
         <div class="actions">
           <button type="button" id="export-json">Скачать замеры</button>
@@ -189,10 +209,49 @@
           <input type="file" id="measure-file" accept=".json,application/json" hidden>
         </div>
         <p class="notice" id="report-note" role="status" hidden></p>
-        <a class="report-sync-link" id="shared-report-link" hidden>Открыть общий отчёт</a>
-        <p class="notice" id="shared-report-status" role="status" hidden></p>
       </section>
     </div>
   </main>
+  <dialog id="demo-run" aria-labelledby="demo-title">
+    <h2 id="demo-title">Демо-проезд</h2>
+    <p>На примере двух кустов покажем, как камера считает и заполняет отчёт.</p>
+    <div class="demo-frame" aria-hidden="true">
+      <img src="vinea-trunks.webp" alt="" width="1360" height="907">
+      <span class="demo-line"></span>
+      <span id="demo-mark" hidden></span>
+    </div>
+    <div class="demo-score"><span>Ряд 1</span><output id="demo-total" aria-live="polite">0 кустов</output></div>
+    <p class="notice" id="demo-note" role="status">Отслеживаем основания кустов в рабочей зоне.</p>
+    <div class="demo-result" id="demo-result" hidden>Отчёт по демо · ряд 1 · 2 куста</div>
+    <form class="actions" method="dialog"><button type="button" id="restart-demo">Повторить</button><button type="submit">Закрыть</button></form>
+  </dialog>
+  <dialog id="new-route-dialog" aria-labelledby="new-route-title">
+    <h2 id="new-route-title">Новый участок</h2>
+    <form id="route-form">
+      <label>Название участка <input id="route-name" required maxlength="64" placeholder="Например, Северный склон"></label>
+      <div class="actions"><button type="submit" class="primary">Создать маршрут</button><button type="submit" formmethod="dialog" formnovalidate value="cancel">Отмена</button></div>
+    </form>
+  </dialog>
+  <dialog id="route-history-dialog" aria-labelledby="history-title">
+    <h2 id="history-title">История участков</h2>
+    <div id="route-list" class="route-list"></div>
+    <form class="actions" method="dialog"><button type="submit">Закрыть</button></form>
+  </dialog>
+  <dialog id="row-dialog" aria-labelledby="row-dialog-title">
+    <h2 id="row-dialog-title"></h2>
+    <p class="notice" id="row-review-note"></p>
+    <form id="row-form">
+      <label>Подтверждённое число кустов <input id="row-count" type="number" min="0" max="1000000" step="1" required inputmode="numeric"></label>
+      <div class="actions"><button type="submit" class="primary">Подтвердить итог</button><button type="button" id="recount-row">Пересчитать по записи</button><button type="button" id="undo-row" hidden>Вернуть предыдущий итог</button><button type="submit" formmethod="dialog" formnovalidate value="cancel">Закрыть</button></div>
+    </form>
+    <details><summary>История замеров</summary><ul id="row-versions"></ul></details>
+  </dialog>
+  <dialog id="pair-dialog" aria-labelledby="pair-title">
+    <h2 id="pair-title">Подключение второго телефона</h2>
+    <p class="notice" id="invite-note" role="status"></p>
+    <canvas id="invite-qr" width="252" height="252" hidden aria-label="QR-код приглашения"></canvas>
+    <label id="invite-field" hidden>Ссылка для второго телефона <input id="invite-url" type="url" readonly></label>
+    <form class="actions" method="dialog"><button type="button" id="copy-invite" hidden>Скопировать ссылку</button><button type="submit">Закрыть</button></form>
+  </dialog>
 </body>
 </html>

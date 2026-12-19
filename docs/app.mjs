@@ -1,8 +1,9 @@
-import { mergeMeasurements, readTransfer, reportCsv, rowForPass, transferData, validRoute } from "./measurements.mjs";
+import { mergeMeasurements, readTransfer, reportCsv, reviewLabels, rowForPass, snapshot, transferData, validRoute } from "./measurements.mjs";
 import { cameraHeading, defaultFieldCode, lowerSideForPass, nextFieldPass, PassTurns } from "./field-route.mjs";
 import { CrossingCounter, withinZone } from "./tracking.mjs";
 import { detectFrame, loadDetector } from "./vision.mjs";
 import { createSharedReport, mergeSharedMeasurements, sharedReportUrl } from "./shared-report.mjs";
+import { initDemo, setupPairing } from "./route-workspace.mjs";
 
 const get = (id) => document.getElementById(id);
 const route = get("route");
@@ -31,6 +32,10 @@ let cameraPending = false;
 let cameraSensors;
 let screenLock;
 let sharedReport;
+let pairing;
+let editingRow;
+let rowBeforeEdit;
+let flashTimer;
 
 function readLocal(key) {
   if (volatile.has(key)) return volatile.get(key);
@@ -72,6 +77,30 @@ function settings() {
   writeLocal("settings", { version: 3, code: route.value, side: side.value, pass: pass.value, lower: lower.value });
 }
 
+const sideNames = { left: "Левая камера", right: "Правая камера" };
+const formatCount = (count) => `${count} ${bushForms[plurals.select(count)]}`;
+const routeName = (code) => readLocal(`route-name:${code}`) || code;
+const needsReview = (entry) => entry.status === "partial" || Boolean(entry.review);
+const routeLocked = () => Boolean(stream || cameraPending || analysis && analysis.mode !== "preview");
+const checkpointKey = (code) => `checkpoint:${code}:${side.value}`;
+function canEdit(code, entry) {
+  const membership = pairing?.membership(code);
+  return entry && (membership?.role !== "operator" || membership.side === entry.side);
+}
+
+function checkpointFor(c) {
+  const row = readLocal(checkpointKey(c.code));
+  return c.measurements.get(row)?.status === "partial" ? row : null;
+}
+
+function showIncrement(crossings) {
+  const tick = get("crossing-tick");
+  tick.textContent = `+${crossings}`;
+  tick.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { tick.hidden = true; }, 640);
+}
+
 function draftKey(c) {
   return `${c.code}:${c.row}`;
 }
@@ -108,6 +137,9 @@ function renderAnalysis(selected) {
   get("analysis-controls").hidden = !hasFrame && !hasVideo && !canStop;
   get("open-video").hidden = Boolean(stream);
   get("next-field-pass").hidden = !field;
+  get("pause-field").hidden = !field || !analysis.ready;
+  get("pause-field").textContent = analysis?.paused ? "Продолжить" : "Пауза";
+  get("next-field-pass").disabled = field && (!analysis.ready || analysis.paused);
   const cameraBusy = cameraPending || Boolean(stream);
   get("camera").disabled = cameraBusy;
   get("camera-viewport-start").disabled = cameraBusy;
@@ -119,9 +151,26 @@ function render() {
   const selected = ready && c.row !== null;
   const count = selected ? countFor(c) : 0;
   const field = analysis?.mode === "field";
+  const locked = routeLocked();
+  const membership = c && pairing?.membership(c.code);
   for (const control of [route, side, pass, lower]) control.disabled = field || cameraPending;
+  side.disabled ||= membership?.role === "operator";
+  lower.disabled ||= membership?.role === "operator";
   for (const control of [...limits, get("direction")]) control.disabled = field;
-  get("mounting-label").textContent = side.value === "left" ? "Левая камера" : side.value === "right" ? "Правая камера" : "Сторона установки телефона";
+  get("mounting-label").textContent = sideNames[side.value] ?? "Сторона установки телефона";
+  const resume = c && side.value ? checkpointFor(c) : null;
+  get("camera").textContent = resume ? "Продолжить проезд" : "Начать проезд";
+  get("active-route").textContent = ready ? [routeName(c.code), sideNames[side.value],
+    resume ? `Ряд ${resume} · ${formatCount(c.measurements.get(resume).count)} сохранено` : null].filter(Boolean).join(" · ") : "";
+  get("new-route").disabled = locked;
+  get("route-history").disabled = locked;
+  get("pair-phone").hidden = !pairing || membership?.role === "operator";
+  get("pair-phone").disabled = locked || !ready || !side.value;
+  if (!pairing && ready) {
+    const link = new URL(sharedReportUrl);
+    link.searchParams.set("route", c.code);
+    get("shared-report-link").href = link.href;
+  }
   get("row-label").textContent = selected ? `Ряд ${c.row}` : "Ряд не выбран";
   get("tally").value = count;
   get("tally-unit").textContent = bushForms[plurals.select(count)];
@@ -138,35 +187,70 @@ function render() {
   else if (!side.value) routeNote = "Выберите сторону установки один раз. Телефон запомнит её.";
   else if (c.row === null) routeNote = "Укажите номер проезда в настройках маршрута.";
   message("route-note", routeNote, !ready);
+  renderReport(c, locked);
+}
+
+function renderReport(c, locked) {
   const entries = [];
-  let total = 0;
-  if (ready) {
-    const measurements = [...c.measurements.values()].sort((a, b) => a.row - b.row);
-    for (const { row, count: measured, status } of measurements) {
-      const entry = document.createElement("tr");
-      entry.insertCell().textContent = row;
-      entry.insertCell().textContent = Math.ceil(row / 2);
-      entry.insertCell().textContent = status === "partial" ? `${measured} · в работе` : measured;
-      entries.push(entry);
-      total += measured;
+  const measurements = c ? [...c.measurements.values()].sort((a, b) => a.row - b.row) : [];
+  const filter = get("review-only").checked;
+  const countForReview = measurements.filter(needsReview).length;
+  const total = measurements.filter((entry) => !needsReview(entry)).reduce((sum, entry) => sum + entry.count, 0);
+  for (const measurement of measurements) {
+    if (filter && !needsReview(measurement)) continue;
+    const { row, count, status, review } = measurement;
+    const entry = document.createElement("tr");
+    entry.insertCell().textContent = row;
+    entry.insertCell().textContent = Math.ceil(row / 2);
+    const cell = entry.insertCell();
+    cell.textContent = count;
+    if (needsReview(measurement)) {
+      const note = document.createElement("span");
+      note.className = "row-state";
+      note.textContent = reviewLabels[review] ?? (status === "partial" ? "Проезд не завершён" : "");
+      cell.append(note);
     }
-    if (entries.length === 0) {
-      const entry = document.createElement("tr");
-      const cell = entry.insertCell();
-      cell.colSpan = 3;
-      cell.className = "missing";
-      cell.textContent = "Сохранённых замеров пока нет.";
-      entries.push(entry);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = needsReview(measurement) ? "Проверить" : "Изменить";
+    edit.setAttribute("aria-label", `${edit.textContent} ряд ${row}`);
+    const actions = entry.insertCell();
+    if (canEdit(c.code, measurement)) {
+      edit.disabled = locked;
+      edit.addEventListener("click", () => openRow(row));
+      actions.append(edit);
     }
+    entries.push(entry);
   }
-  get("total").textContent = `${total} ${bushForms[plurals.select(total)]}`;
+  if (!entries.length) {
+    const entry = document.createElement("tr");
+    const cell = entry.insertCell();
+    cell.colSpan = 4;
+    cell.className = "missing";
+    cell.textContent = filter ? "Все сохранённые замеры проверены." : "Сохранённых замеров пока нет.";
+    entries.push(entry);
+  }
+  get("report-context").textContent = c ? `${routeName(c.code)} · Подтверждённый итог` : "";
+  get("review-count").textContent = `(${countForReview})`;
+  get("total").textContent = formatCount(total);
   get("results").replaceChildren(...entries);
 }
 
 function onRouteChange() {
   if (analysis) stopAnalysis("Автоподсчёт остановлен при смене настроек маршрута.");
+  const current = config();
+  const member = current && pairing?.membership(current.code);
+  if (member?.role === "operator") {
+    if (side.value !== member.side) {
+      side.value = member.side;
+      loadGuide();
+    }
+    if (pass.validity.valid) lower.value = lowerSideForPass(pass.valueAsNumber);
+  }
   message("count-note");
   message("report-note");
+  message("pair-status");
+  message("pair-camera-state");
   settings();
   render();
   sharedReport?.selectRoute(config());
@@ -204,14 +288,26 @@ get("reset-count").addEventListener("click", () => {
   message("count-note", "Новый замер начат с нуля.");
   render();
 });
-function storeMeasurement(c, status, preferredMethod = "manual") {
-  const method = draftMethods.has(draftKey(c)) ? draftMethods.get(draftKey(c)) ?? "manual" : c.measurements.get(c.row)?.method ?? "manual";
-  c.measurements.set(c.row, {
-    row: c.row, count: countFor(c), side: side.value, savedAt: new Date().toISOString(), status,
-    method: draftMethods.has(draftKey(c)) || c.measurements.has(c.row) ? method : preferredMethod,
-  });
+function saveEntry(c, entry) {
+  c.measurements.set(entry.row, entry);
   const saved = writeLocal(`report:${c.code}`, transferData(c.code, null, c.measurements));
-  sharedReport?.queue(c.code, [c.measurements.get(c.row)]);
+  sharedReport?.queue(c.code, [entry]);
+  return saved;
+}
+
+function storeMeasurement(c, status, preferredMethod = "manual", review) {
+  const method = draftMethods.has(draftKey(c)) ? draftMethods.get(draftKey(c)) ?? "manual" : c.measurements.get(c.row)?.method ?? "manual";
+  const previous = c.measurements.get(c.row);
+  const count = countFor(c);
+  const history = previous?.status === "complete" && previous.count !== count
+    ? [snapshot(previous), ...(previous.history ?? [])].slice(0, 10) : previous?.history;
+  const entry = {
+    row: c.row, count, side: side.value, savedAt: new Date().toISOString(), status,
+    method: draftMethods.has(draftKey(c)) || c.measurements.has(c.row) ? method : preferredMethod,
+    ...(history?.length ? { history } : {}),
+    ...(review ? { review } : {}),
+  };
+  const saved = saveEntry(c, entry);
   drafts.delete(draftKey(c));
   draftMethods.delete(draftKey(c));
   return saved;
@@ -226,6 +322,166 @@ get("save").addEventListener("click", () => {
   message("count-note", saved ? `${action} для ряда ${c.row}.` : "Хранилище недоступно. Скачайте замеры до закрытия страницы.", !saved);
   render();
 });
+
+const timeFormat = new Intl.DateTimeFormat("ru", { dateStyle: "short", timeStyle: "short" });
+const methodNames = { manual: "Ручной", auto: "Автоматический", mixed: "С ручной правкой" };
+
+function chooseRoute(code, assignedSide) {
+  if (routeLocked() || !validRoute(code)) return false;
+  route.value = code;
+  if (assignedSide) {
+    side.value = assignedSide;
+    loadGuide();
+    get("mounting").open = false;
+  }
+  const assigned = pairing?.membership(code);
+  if (assigned?.role === "operator" && side.value !== assigned.side) {
+    side.value = assigned.side;
+    loadGuide();
+  }
+  pass.value = "1";
+  lower.value = "left";
+  get("review-only").checked = false;
+  onRouteChange();
+  return true;
+}
+
+function listRouteCodes() {
+  const codes = new Set();
+  const collect = (key) => {
+    const match = /^(?:report|route-name):(.+)$/.exec(key);
+    if (match && validRoute(match[1])) codes.add(match[1]);
+  };
+  for (const key of volatile.keys()) collect(key);
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(storagePrefix)) collect(key.slice(storagePrefix.length));
+    }
+  } catch {
+    // Routes saved in this session are still available.
+  }
+  return [...codes];
+}
+
+get("quick-setup").addEventListener("click", (event) => {
+  event.preventDefault();
+  const group = get(side.value ? "route-settings" : "mounting");
+  group.open = true;
+  group.scrollIntoView({ block: "center" });
+  (side.value ? route : side).focus({ preventScroll: true });
+});
+get("new-route").addEventListener("click", () => {
+  get("route-form").reset();
+  get("new-route-dialog").showModal();
+});
+get("route-form").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const name = get("route-name").value.trim();
+  if (!name || routeLocked()) return;
+  const code = `R-${crypto.randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase()}`;
+  const saved = writeLocal(`route-name:${code}`, name);
+  if (!chooseRoute(code)) return;
+  get("new-route-dialog").close();
+  if (!saved) message("report-note", "Название сохранено только до закрытия страницы.", true);
+});
+get("route-history").addEventListener("click", () => {
+  const list = get("route-list");
+  list.replaceChildren();
+  const routes = listRouteCodes().map((code) => {
+    const data = readLocal(`report:${code}`);
+    const time = Math.max(0, ...(data?.measurements ?? []).map(({ savedAt }) => Date.parse(savedAt)));
+    return { code, time };
+  }).sort((a, b) => b.time - a.time);
+  for (const { code, time } of routes) {
+    const select = document.createElement("button");
+    select.type = "button";
+    select.textContent = time ? `${routeName(code)} · ${timeFormat.format(time)}` : routeName(code);
+    select.addEventListener("click", () => {
+      if (chooseRoute(code)) get("route-history-dialog").close();
+    });
+    list.append(select);
+  }
+  if (!routes.length) list.textContent = "Сохранённых участков пока нет.";
+  get("route-history-dialog").showModal();
+});
+
+function openRow(row, proposed) {
+  const c = config();
+  const entry = c?.measurements.get(row);
+  if (routeLocked() || !canEdit(c?.code, entry)) return;
+  editingRow = { code: c.code, row, savedAt: entry.savedAt };
+  rowBeforeEdit = entry;
+  get("row-dialog-title").textContent = `Ряд ${row}`;
+  get("row-count").value = proposed ?? entry.count;
+  get("row-review-note").textContent = proposed == null
+    ? reviewLabels[entry.review] ?? (entry.status === "partial" ? "Проезд не завершён." : `Подтверждено ${formatCount(entry.count)}.`)
+    : `Было ${formatCount(entry.count)}. Пересчёт по записи — ${formatCount(proposed)}.`;
+  get("undo-row").hidden = !entry.history?.length;
+  const history = get("row-versions");
+  history.replaceChildren(...[entry, ...(entry.history ?? [])].map((version) => {
+    const item = document.createElement("li");
+    item.textContent = [formatCount(version.count), timeFormat.format(new Date(version.savedAt)),
+      methodNames[version.method], version.author].filter(Boolean).join(" · ");
+    return item;
+  }));
+  if (!get("row-dialog").open) get("row-dialog").showModal();
+}
+
+get("row-form").addEventListener("submit", (event) => {
+  if (event.submitter?.value === "cancel") return;
+  event.preventDefault();
+  const c = config();
+  const { row, code, savedAt } = editingRow ?? {};
+  const previous = c?.measurements.get(row);
+  if (routeLocked() || c?.code !== code || !canEdit(code, previous)) return;
+  if (previous.savedAt !== savedAt) {
+    openRow(row);
+    get("row-review-note").textContent = "Получен новый замер с другого телефона. Проверьте обновлённое значение.";
+    return;
+  }
+  const count = get("row-count").valueAsNumber;
+  const history = previous.count !== count || previous.status === "partial" || previous.review
+    ? [snapshot(previous), ...(previous.history ?? [])].slice(0, 10) : previous.history;
+  const { review, author, ...entry } = previous;
+  const saved = saveEntry(c, { ...entry, count, history, status: "complete",
+    method: previous.method === "auto" && previous.count !== count ? "mixed" : previous.method,
+    savedAt: new Date().toISOString() });
+  drafts.delete(draftKey({ code, row }));
+  draftMethods.delete(draftKey({ code, row }));
+  get("row-dialog").close();
+  message("report-note", saved ? `Итог для ряда ${row} сохранён.` : "Хранилище недоступно. Скачайте замеры до закрытия приложения.", !saved);
+  render();
+});
+
+get("undo-row").addEventListener("click", () => {
+  const previous = rowBeforeEdit?.history?.[0];
+  if (!previous) return;
+  get("row-count").value = previous.count;
+  get("row-review-note").textContent = `Восстанавливаем ${formatCount(previous.count)}. Подтвердите итог.`;
+});
+get("recount-row").addEventListener("click", () => {
+  const c = config();
+  const entry = c?.measurements.get(editingRow?.row);
+  if (!entry || routeLocked()) return;
+  const membership = pairing?.membership(c.code);
+  if (membership?.role === "operator" && membership.side !== entry.side) {
+    get("row-review-note").textContent = "Пересчёт этого ряда доступен на второй камере или владельцу маршрута.";
+    return;
+  }
+  side.value = entry.side;
+  pass.value = String(Math.ceil(entry.row / 2));
+  lower.value = entry.row % 2 ? entry.side : entry.side === "left" ? "right" : "left";
+  loadGuide();
+  const key = draftKey({ code: c.code, row: entry.row });
+  drafts.set(key, 0);
+  draftMethods.set(key, "auto");
+  get("row-dialog").close();
+  onRouteChange();
+  get("field-camera").scrollIntoView({ block: "start" });
+  videoPicker.click();
+});
+get("review-only").addEventListener("change", render);
 
 function download(filename, content, mime) {
   const url = URL.createObjectURL(new Blob([content], { type: mime }));
@@ -298,6 +554,8 @@ function stopMedia() {
   get("frame").hidden = true;
   get("empty-view").hidden = false;
   get("close-video").hidden = true;
+  get("crossing-tick").hidden = true;
+  message("field-state");
   stopAnalysis();
   return mediaRevision;
 }
@@ -351,10 +609,26 @@ function releaseFieldResources() {
   screenLock = undefined;
 }
 
-function selectFieldPass(c) {
-  const next = nextFieldPass(null, side.value, c.measurements);
+function selectFieldPass(c, first = 1, resume = false) {
+  const checkpoint = resume ? checkpointFor(c) : null;
+  const next = checkpoint ? Math.ceil(checkpoint / 2) : nextFieldPass(null, side.value, c.measurements, first);
   pass.value = String(next);
   lower.value = lowerSideForPass(next);
+}
+
+function saveFieldRow(c, run, status, reason) {
+  const saveReason = reason ?? run.review ?? (status === "complete" && countFor(c) === 0 ? "no-crossings" : undefined);
+  const saved = storeMeasurement(c, status, "auto", saveReason);
+  if (saved) writeLocal(checkpointKey(c.code), status === "partial" ? c.row : null);
+  else message("count-note", "Хранилище недоступно. Скачайте замеры до закрытия приложения.", true);
+  return saved;
+}
+
+function saveInterruptedField() {
+  const c = config();
+  if (analysis?.mode !== "field" || !analysis.ready || !c?.row) return null;
+  const saved = saveFieldRow(c, analysis, "partial", "interrupted");
+  return saved ? `Ряд ${c.row} · сохранено ${formatCount(c.measurements.get(c.row).count)}.` : null;
 }
 
 async function openCamera() {
@@ -375,7 +649,7 @@ async function openCamera() {
     return;
   }
   const request = stopMedia();
-  selectFieldPass(c);
+  selectFieldPass(c, 1, true);
   cameraPending = true;
   listenForHeading();
   get("close-video").hidden = false;
@@ -393,8 +667,10 @@ async function openCamera() {
     stream = incoming;
     incoming.getVideoTracks()[0].addEventListener("ended", () => {
       if (stream !== incoming) return;
+      const checkpoint = saveInterruptedField();
       stopMedia();
-      message("media-note", "Камера отключилась. Откройте её снова, чтобы продолжить.", true);
+      message("media-note", checkpoint ? `Камера отключилась. ${checkpoint} Нажмите «Продолжить проезд».`
+        : "Камера отключилась. Откройте её снова, чтобы продолжить.", true);
     });
     video.controls = false;
     video.srcObject = stream;
@@ -434,11 +710,10 @@ videoPicker.addEventListener("change", () => {
 });
 get("close-video").addEventListener("click", () => {
   let completed = false;
-  if (analysis?.mode === "field" && analysis.observed) {
+  if (analysis?.mode === "field" && analysis.ready) {
     const c = config();
     if (c?.row) {
-      storeMeasurement(c, "complete", "auto");
-      completed = true;
+      completed = saveFieldRow(c, analysis, "complete", analysis.observed ? undefined : "no-crossings");
     }
   }
   stopMedia();
@@ -505,13 +780,21 @@ function stopAnalysis(note = "", keepBoxes = false, error = false) {
 }
 
 function advanceField(run, c, manual = false) {
-  storeMeasurement(c, "complete", "auto");
-  selectFieldPass(c);
+  if (!saveFieldRow(c, run, "complete")) {
+    run.paused = true;
+    message("field-state", "Пауза");
+    render();
+    return false;
+  }
+  selectFieldPass(c, pass.valueAsNumber + 1);
   run.counter = new CrossingCounter();
   run.observed = false;
+  run.review = undefined;
+  run.lastSeen = undefined;
   if (manual) run.turns = new PassTurns();
   message("ai-note", `Ряд ${c.row} сохранён. Подсчёт продолжается.`);
   render();
+  return true;
 }
 
 function countFieldFrame(run, boxes, time, zone) {
@@ -523,19 +806,24 @@ function countFieldFrame(run, boxes, time, zone) {
   const phase = run.turns.update({ heading, time, seen });
   if (phase === "turn") {
     paintBoxes();
+    run.lastSeen = undefined;
+    message("field-state", "Разворот");
     message("ai-note", "Разворот. Счёт приостановлен.");
     return;
   }
-  if (phase === "advance") advanceField(run, c);
+  if (phase === "advance" && !advanceField(run, c)) return;
   if (phase === "resume") run.counter = new CrossingCounter();
   const current = phase === "advance" ? config() : c;
   const { crossings, tracks } = run.counter.update(boxes, time, zone);
   run.observed ||= seen || crossings > 0;
+  if (seen) run.lastSeen = time;
+  else if (run.lastSeen != null && time - run.lastSeen >= 5) run.review ||= "visibility";
+  message("field-state", "Считаем");
   paintBoxes(tracks);
   if (crossings) {
     adjustDraft(current, crossings, "auto");
-    const saved = storeMeasurement(current, "partial", "auto");
-    if (!saved) message("count-note", "Хранилище недоступно. Скачайте замеры до закрытия приложения.", true);
+    saveFieldRow(current, run, "partial");
+    showIncrement(crossings);
     render();
   }
   const missingHeading = heading === null && now - run.startedAt > 3000;
@@ -552,6 +840,7 @@ async function analyze(mode) {
   render();
   if (mode === "field") keepScreenAwake();
   message("ai-note", "Загрузка модели…");
+  if (mode === "field") message("field-state", "Подготовка камеры");
   try {
     const model = await loadDetector();
     if (analysis !== run) return;
@@ -577,6 +866,7 @@ async function analyze(mode) {
       run.turns = new PassTurns();
       run.startedAt = performance.now();
       run.observed = c.measurements.get(c.row)?.status === "partial";
+      run.review = c.measurements.get(c.row)?.review;
     }
     const zone = { ...zoneSettings(), startScore: model.meta.threshold };
     const continuationScore = Math.max(0.2, model.meta.threshold - 0.10);
@@ -584,16 +874,18 @@ async function analyze(mode) {
     message("ai-note", video.paused ? "Запустите воспроизведение проезда." : "Автоподсчёт идёт.");
     while (analysis === run) {
       const time = video.currentTime;
-      if (!video.paused && !video.seeking && video.readyState >= 2 && time > lastTime) {
+      if (!run.paused && !document.hidden && !video.paused && !video.seeking && video.readyState >= 2 && time > lastTime) {
         lastTime = time;
         const boxes = await detectFrame(model, video, inputCanvas, continuationScore);
         if (analysis !== run) break;
+        if (run.paused || document.hidden) continue;
         if (mode === "field") countFieldFrame(run, boxes, time, zone);
         else {
           const { crossings, tracks } = run.counter.update(boxes, time, zone);
           paintBoxes(tracks);
           if (crossings) {
             adjustDraft(c, crossings, "auto");
+            showIncrement(crossings);
             render();
           }
         }
@@ -603,6 +895,7 @@ async function analyze(mode) {
   } catch (error) {
     if (analysis !== run) return;
     console.error(error);
+    if (mode === "field") message("field-state", "Подсчёт недоступен");
     stopAnalysis("Не удалось запустить распознавание. Откройте приложение заново при подключении к интернету.", false, true);
   }
 }
@@ -612,11 +905,35 @@ get("start-ai").addEventListener("click", () => analyze("auto"));
 get("stop-ai").addEventListener("click", () => stopAnalysis("Подсчёт остановлен. Результат можно сохранить.", true));
 get("next-field-pass").addEventListener("click", () => {
   const c = config();
-  if (analysis?.mode !== "field" || !c?.row) return;
+  if (analysis?.mode !== "field" || !analysis.ready || analysis.paused || !c?.row) return;
   advanceField(analysis, c, true);
 });
+get("pause-field").addEventListener("click", () => {
+  const run = analysis;
+  if (run?.mode !== "field" || !run.ready) return;
+  run.paused = !run.paused;
+  run.counter = new CrossingCounter();
+  run.lastSeen = undefined;
+  message("field-state", run.paused ? "Пауза" : "Считаем");
+  if (run.paused) {
+    const c = config();
+    const saved = c?.row && saveFieldRow(c, run, "partial");
+    message("ai-note", saved ? "Подсчёт на паузе. Текущий ряд сохранён на телефоне." : "Подсчёт на паузе.");
+    paintBoxes();
+  } else message("ai-note", "Автоподсчёт идёт.");
+  render();
+});
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) keepScreenAwake();
+  if (document.hidden && analysis?.mode === "field" && analysis.ready && !analysis.paused) {
+    const checkpoint = saveInterruptedField();
+    analysis.paused = true;
+    analysis.review ||= "interrupted";
+    analysis.lastSeen = undefined;
+    message("field-state", "Пауза");
+    message("ai-note", checkpoint ? `${checkpoint} Нажмите «Продолжить».` : "Подсчёт на паузе. Нажмите «Продолжить».");
+    render();
+  } else if (document.hidden && analysis?.mode === "auto") video.pause();
+  else if (!document.hidden) keepScreenAwake();
 });
 video.addEventListener("play", () => {
   if (analysis?.mode === "auto") message("ai-note", "Автоподсчёт идёт.");
@@ -628,7 +945,11 @@ video.addEventListener("seeking", () => {
   if (analysis?.mode === "auto") stopAnalysis("При перемотке подсчёт остановлен. Для повторного проезда начните новый замер.");
 });
 video.addEventListener("ended", () => {
-  if (analysis?.mode === "auto") stopAnalysis("Видео закончилось. Результат можно сохранить.", true);
+  if (analysis?.mode === "auto") {
+    const c = config();
+    stopAnalysis("Видео закончилось. Результат можно сохранить.", true);
+    if (c?.measurements.get(c.row)?.status === "complete") openRow(c.row, countFor(c));
+  }
   else render();
 });
 
@@ -666,7 +987,10 @@ function saveGuide() {
 
 get("direction").addEventListener("change", saveGuide);
 side.addEventListener("change", loadGuide);
-window.addEventListener("pagehide", stopMedia);
+window.addEventListener("pagehide", () => {
+  saveInterruptedField();
+  stopMedia();
+});
 window.addEventListener("storage", (event) => {
   if (event.key?.startsWith(`${storagePrefix}report:`)) render();
 });
@@ -708,11 +1032,28 @@ if (["left", "right"].includes(phone)) {
   url.searchParams.delete("phone");
   history.replaceState(null, "", url);
 }
+const linkedRoute = url.searchParams.get("route");
+if (validRoute(linkedRoute) && location.origin === new URL(sharedReportUrl).origin) {
+  route.value = linkedRoute;
+  pass.value = "1";
+  lower.value = "left";
+  settings();
+}
 get("mounting").open = !side.value;
 loadGuide();
-render();
+initDemo();
 if (location.origin === new URL(sharedReportUrl).origin) {
+  pairing = setupPairing({ config, readLocal, writeLocal, chooseRoute, nameFor: routeName, side, message, render });
+  const initial = config();
+  const member = initial && pairing.membership(initial.code);
+  if (member?.role === "operator") {
+    side.value = member.side;
+    get("mounting").open = false;
+    loadGuide();
+  }
   sharedReport = createSharedReport({
+    device: pairing.device,
+    membership: pairing.membership,
     readQueue: () => readLocal("sync-outbox") ?? {},
     writeQueue: (queue) => writeLocal("sync-outbox", queue),
     setStatus: (status, error) => message("shared-report-status", status, error),
@@ -723,17 +1064,20 @@ if (location.origin === new URL(sharedReportUrl).origin) {
       const measurements = savedReport ? readTransfer(savedReport).measurements : new Map();
       if (mergeSharedMeasurements(measurements, incoming.measurements)) {
         writeLocal(key, transferData(incoming.code, null, measurements));
-        if (config()?.code === incoming.code) render();
       }
+      pairing.status(data.code, data.team);
+      if (config()?.code === incoming.code) render();
     },
   });
   message("shared-report-status", "Подключаем общий отчёт…");
   sharedReport.selectRoute(config());
+  pairing.join();
 } else {
   const link = get("shared-report-link");
   link.href = sharedReportUrl;
   link.hidden = false;
 }
+render();
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {
     message("media-note", "Автономный режим пока недоступен. Проверьте подключение и перезагрузите страницу.");
