@@ -160,6 +160,7 @@ function render() {
   get("mounting-label").textContent = sideNames[side.value] ?? "Сторона установки телефона";
   const resume = c && side.value ? checkpointFor(c) : null;
   get("camera").textContent = resume ? "Продолжить проезд" : "Начать проезд";
+  get("camera-viewport-start").textContent = resume ? "Продолжить ряд" : "Включить камеру";
   get("active-route").textContent = ready ? [routeName(c.code), sideNames[side.value],
     resume ? `Ряд ${resume} · ${formatCount(c.measurements.get(resume).count)} сохранено` : null].filter(Boolean).join(" · ") : "";
   get("new-route").disabled = locked;
@@ -948,7 +949,7 @@ video.addEventListener("ended", () => {
   if (analysis?.mode === "auto") {
     const c = config();
     stopAnalysis("Видео закончилось. Результат можно сохранить.", true);
-    if (c?.measurements.get(c.row)?.status === "complete") openRow(c.row, countFor(c));
+    if (c?.measurements.has(c.row)) openRow(c.row, countFor(c));
   }
   else render();
 });
@@ -1038,6 +1039,8 @@ if (validRoute(linkedRoute) && location.origin === new URL(sharedReportUrl).orig
   pass.value = "1";
   lower.value = "left";
   settings();
+  url.searchParams.delete("route");
+  history.replaceState(null, "", url);
 }
 get("mounting").open = !side.value;
 loadGuide();
