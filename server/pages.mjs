@@ -153,10 +153,10 @@ export function renderPage(path) {
   <header class="page-header">
     <nav class="top-bar" aria-label="Основная навигация">
       <a class="brand" href="/" aria-label="VineaVision — главная">
-        <img src="/vinea-192.png" width="42" height="42" alt="">VineaVision
+        <span class="brand-initial" aria-hidden="true">V<img src="/vinea-192.png" alt="" width="192" height="192"></span><span>ineaVision</span>
       </a>
       <a href="/" ${path === "/" ? 'aria-current="page"' : ""}>Главная</a>
-      ${path === "/" ? "" : '<a href="/field">Камера</a>'}
+      ${path === "/" || path === "/register" ? "" : '<a href="/field">Камера</a>'}
       <a href="/login" id="login-open">Войти</a>
       <a href="/register" id="register-open">Регистрация</a>
       <a href="/profile" id="account-open" hidden>Личный кабинет</a>
