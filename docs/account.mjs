@@ -6,6 +6,7 @@ async function api(action, params = {}) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...params }),
+    keepalive: action === "add-plot",
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
@@ -95,7 +96,7 @@ export async function startAccount() {
       // Storage is optional in guest mode.
     }
   }
-  get("account-open").hidden = !profile;
+  get("account-open").hidden = !profile || location.pathname === "/profile";
   if (field) {
     document.querySelector(".brand").href = "/";
     const invite = new URL(location.href).searchParams.get("invite");
@@ -127,54 +128,21 @@ export function setupAuth(register, destination) {
   };
 }
 
-async function showReports(profile) {
-  const prefix = "vinea:" + profile.id + ":";
-  const routes = new Map();
-  let localOnly = true;
-  if (!profile.offline) {
-    try {
-      const data = await api("reports", { id: profile.id });
-      for (const route of data.routes) routes.set(route.code, route);
-      localOnly = false;
-    } catch {
-      get("account-message").textContent = "Серверные отчёты временно недоступны.";
-    }
-  }
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(prefix + "report:")) continue;
-      const { code, measurements } = JSON.parse(localStorage.getItem(key));
-      const previous = routes.get(code);
-      const name = JSON.parse(localStorage.getItem(prefix + "route-name:" + code));
-      const latest = Math.max(0, ...measurements.map((row) => Date.parse(row.savedAt)));
-      routes.set(code, { code, name: name || previous?.name, rows: Math.max(previous?.rows || 0, measurements.length),
-        latest: Math.max(previous?.latest || 0, latest) });
-    }
-  } catch {
-    get("account-message").textContent = "Не удалось прочитать все замеры на устройстве.";
-  }
-  get("report-summary").textContent = localOnly ? "Замеры на этом устройстве" :
-    routes.size ? "Участков с замерами: " + routes.size : "После первого проезда здесь появится отчёт.";
-  for (const route of [...routes.values()].sort((a, b) => b.latest - a.latest)) {
-    const item = document.createElement("li");
-    const link = document.createElement("a");
-    link.href = "/field?route=" + encodeURIComponent(route.code) + "#field-camera";
-    link.textContent = route.name || route.code;
-    const detail = document.createElement("small");
-    detail.textContent = "Рядов: " + route.rows + " · " + new Date(route.latest).toLocaleDateString("ru-RU");
-    item.append(link, detail);
-    get("my-routes").append(item);
-  }
-}
-
 export async function setupProfile(profile) {
   get("profile-content").hidden = false;
-  const status = get("account-message");
+  const status = get("settings-message");
+  const { dashboard } = await import("./dashboard.mjs");
+  function showName(name) {
+    get("display-name").textContent = name;
+    get("initial").textContent = name.slice(0, 1).toUpperCase();
+  }
+  showName(profile.name || "Профиль");
+  get("profile-settings").onclick = () => get("settings-dialog").showModal();
   if (profile.offline) {
     get("account-form").hidden = true;
     get("account-logout").hidden = true;
-    status.textContent = "Офлайн. Для изменения профиля и выхода подключитесь к сети.";
-    return showReports(profile);
+    get("account-message").textContent = "Офлайн. Для изменения профиля и выхода подключитесь к сети.";
+    return dashboard(profile, api);
   }
   get("account-logout").onclick = async () => {
     try {
@@ -198,6 +166,7 @@ export async function setupProfile(profile) {
     try {
       const saved = await api("rename", { name: input.value, id: profile.id });
       input.value = saved.name;
+      showName(saved.name);
       status.textContent = "Имя сохранено.";
     } catch (error) {
       status.textContent = error.message;
@@ -206,5 +175,5 @@ export async function setupProfile(profile) {
     }
   };
   if (profile.admin) adminPanel(profile);
-  await showReports(profile);
+  await dashboard(profile, api);
 }

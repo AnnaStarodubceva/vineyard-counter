@@ -10,6 +10,7 @@ const assets = new Map([
   ["index.html", "text/html; charset=utf-8"],
   ["styles.css", "text/css; charset=utf-8"],
   ["demo.mp4", "video/mp4"],
+  ["dashboard.mjs", "text/javascript; charset=utf-8"],
   ["pages.mjs", "text/javascript; charset=utf-8"],
   ["account.mjs", "text/javascript; charset=utf-8"],
   ["app.mjs", "text/javascript; charset=utf-8"],

@@ -59,24 +59,64 @@ function auth(register) {
 
 function profile() {
   return `<main class="profile-page">
-    <h1>Личный кабинет</h1>
     <p id="account-message" role="status"></p>
     <div id="profile-content" hidden>
-      <section class="panel">
-        <h2>Мой профиль</h2>
+      <div class="profile-heading">
+        <h1>Личный кабинет</h1>
+        <button id="profile-settings" aria-label="Настройки профиля"><span id="initial"></span><span id="display-name"></span></button>
+      </div>
+      <section class="drive-banner" aria-labelledby="active-plot">
+        <div>
+          <p id="plot-label">Выбранный участок</p>
+          <h2 id="active-plot">Первый проезд</h2>
+          <div class="drive-options">
+            <button class="field-link" id="start-drive" disabled><span aria-hidden="true"></span>Начать проезд</button>
+            <select aria-label="Сторона установки телефона" id="drive-side">
+              <option value="left">Левая камера</option>
+              <option value="right">Правая камера</option>
+            </select>
+          </div>
+        </div>
+      </section>
+      <div class="estate">
+        <section aria-labelledby="plots-title">
+          <div class="section-header">
+            <h2 id="plots-title">Мои участки</h2>
+            <button type="button" id="add-plot">+ Добавить</button>
+          </div>
+          <p id="plots-empty" hidden>Добавьте участок или начните проезд. Первый участок создастся автоматически.</p>
+          <ul id="my-routes"></ul>
+        </section>
+        <section aria-labelledby="history-title">
+          <div class="section-header">
+            <h2 id="history-title">История проездов</h2>
+            <select id="history-filter" aria-label="Фильтр истории" hidden>
+              <option value="all">Все участки</option>
+              <option value="selected">Выбранный участок</option>
+            </select>
+          </div>
+          <p id="history-empty">Загружаем замеры…</p>
+          <ol id="drive-history"></ol>
+          <button id="more-drives" hidden>Показать ещё</button>
+        </section>
+      </div>
+      <dialog id="plot-dialog" aria-labelledby="plot-title">
+        <h2 id="plot-title">Новый участок</h2>
+        <form id="plot-form" method="dialog">
+          <label>Название участка<input id="plot-name" placeholder="Например, Южный склон" maxlength="64" required></label>
+          <div class="actions"><button class="primary">Добавить</button><button type="button" id="cancel-plot">Отмена</button></div>
+        </form>
+      </dialog>
+      <dialog id="settings-dialog" aria-labelledby="settings-title">
+        <form method="dialog" class="section-header"><h2 id="settings-title">Мой профиль</h2><button aria-label="Закрыть">×</button></form>
         <p id="account-info"></p>
         <form id="account-form" method="post">
           <label>Имя в отчётах<input id="account-name" autocomplete="name" maxlength="60" required></label>
-          <button>Сохранить имя</button>
+          <button class="primary">Сохранить имя</button>
         </form>
+        <p id="settings-message" role="status"></p>
         <button id="account-logout">Выйти</button>
-      </section>
-      <section class="panel">
-        <h2>Мои участки</h2>
-        <p id="report-summary"></p>
-        <ul id="my-routes"></ul>
-        <a class="field-link" href="/field">Начать проезд</a>
-      </section>
+      </dialog>
       <details class="panel" id="admin-panel" hidden>
         <summary>Управление пользователями</summary>
         <p id="admin-message" role="status"></p>

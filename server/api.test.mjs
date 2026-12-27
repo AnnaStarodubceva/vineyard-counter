@@ -49,12 +49,19 @@ test("registration, sessions, account isolation, team access and blocking", asyn
   assert.equal((await owner.call("users")).total, 2);
   const code = "R-25ADEF123456789012ABCDEF";
   const device = crypto.randomUUID();
+  await owner.call("add-plot", { code, name: "Участок" });
+  await owner.call("add-plot", { code, name: "Участок" });
+  const plots = (await owner.call("reports")).routes;
+  assert.equal(plots.length, 1);
+  assert.deepEqual(plots[0].measurements, []);
   const report = { code, device, measurements: [{ row: 1, count: 10, side: "left",
     method: "auto", status: "complete", savedAt: new Date().toISOString() }] };
   const sync = "/api/route-sync";
   assert.equal((await owner.call("", report, sync)).measurements[0].count, 10);
   assert.equal((await user.call("", { code, measurements: [] }, sync)).measurements.length, 0);
-  assert.equal((await owner.call("reports")).routes[0].code, code);
+  const route = (await owner.call("reports")).routes[0];
+  assert.equal(route.code, code);
+  assert.equal(route.measurements[0].count, 10);
   assert.deepEqual((await user.call("reports")).routes, []);
   const invite = await owner.call("invite", { device, name: "Участок", code, side: "left" }, "/api/team");
   const other = crypto.randomUUID();

@@ -1,5 +1,5 @@
 const prefix = `vineyard:${self.registration.scope}:`;
-const version = `${prefix}v39`;
+const version = `${prefix}v44`;
 const shell = [
   "./demo.mp4", "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
   "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest?v=2", "./vinea-192.png", "./vinea-512.png?v=2", "./vinea-parcels.webp",
@@ -13,7 +13,7 @@ const shell = [
 ];
 
 self.addEventListener("install", (event) => {
-  const assets = new URL(self.location.href).searchParams.has("accounts") ? [...shell, "./account.mjs", "./pages.mjs", "./login", "./register", "./profile", "./field"] : shell;
+  const assets = new URL(self.location.href).searchParams.has("accounts") ? [...shell, "./account.mjs", "./pages.mjs", "./dashboard.mjs", "./login", "./register", "./profile", "./field"] : shell;
   const freshShell = assets.map((path) => new Request(path, { cache: "reload" }));
   event.waitUntil(caches.open(version).then((cache) => cache.addAll(freshShell)).then(() => self.skipWaiting()));
 });

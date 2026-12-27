@@ -19,6 +19,28 @@ if (url.pathname === "/" || url.pathname === "/index.html") {
     ["#route-setup", "#field-camera", "#field-report"].includes(url.hash)) {
     location.replace("/field" + url.search + url.hash);
   }
+  const demo = document.getElementById("demo-video");
+  demo.muted = true;
+  demo.loop = true;
+  if ("IntersectionObserver" in window) {
+    let visible = false;
+    let manualPause = false;
+    function updatePlayback() {
+      if (!visible || document.hidden) demo.pause();
+      else if (!manualPause) demo.play().catch(() => {});
+    }
+    demo.addEventListener("pause", () => {
+      if (visible && !document.hidden) manualPause = true;
+    });
+    demo.addEventListener("play", () => { manualPause = false; });
+    document.addEventListener("visibilitychange", updatePlayback);
+    new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= .35;
+      updatePlayback();
+    }, { threshold: .35 }).observe(demo);
+  } else {
+    demo.play().catch(() => {});
+  }
   await import("./vineyard-trace.mjs");
 }
 

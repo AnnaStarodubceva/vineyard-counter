@@ -119,12 +119,26 @@ export async function api(db, request, response, origin, path) {
       return send(200, { guest: true });
     }
     if (!account || account.id !== data.id) return send(401, { error: "Войдите заново." });
+    if (data.action === "add-plot") {
+      const name = typeof data.name === "string" ? data.name.trim() : "";
+      if (!name || name.length > 64 || typeof data.code !== "string" || !/^R-[A-F0-9]{24}$/.test(data.code)) {
+        return send(400, { error: "Проверьте название и код участка." });
+      }
+      db.prepare("INSERT OR IGNORE INTO field_routes(owner_id, route_code, name) VALUES (?, ?, ?)")
+        .run(account.id, data.code, name);
+      return send(200, { code: data.code });
+    }
     if (data.action === "reports") {
-      const routes = db.prepare(`SELECT m.route_code AS code, r.name, COUNT(*) AS rows,
-        MAX(m.saved_ms) AS latest FROM route_measurements m
-        LEFT JOIN field_routes r ON r.owner_id=m.owner_id AND r.route_code=m.route_code
-        WHERE m.owner_id=? GROUP BY m.route_code ORDER BY latest DESC`).all(account.id);
-      return send(200, { routes });
+      const plots = db.prepare("SELECT route_code AS code, name FROM field_routes WHERE owner_id=?").all(account.id);
+      const routes = new Map(plots.map((plot) => [plot.code, { ...plot, measurements: [] }]));
+      const entries = db.prepare(`SELECT route_code AS code, row_number AS row, count, side,
+        saved_at AS savedAt, method, status, details FROM route_measurements
+        WHERE owner_id=? ORDER BY saved_ms DESC`).all(account.id);
+      for (const { code, details, ...value } of entries) {
+        if (!routes.has(code)) routes.set(code, { code, measurements: [] });
+        routes.get(code).measurements.push({ ...value, ...JSON.parse(details) });
+      }
+      return send(200, { routes: Array.from(routes.values()) });
     }
     if (data.action === "rename") {
       const name = typeof data.name === "string" ? data.name.trim() : "";

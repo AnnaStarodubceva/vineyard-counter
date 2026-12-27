@@ -638,7 +638,7 @@ function saveInterruptedField() {
   return saved ? `Ряд ${c.row} · сохранено ${formatCount(c.measurements.get(c.row).count)}.` : null;
 }
 
-async function openCamera() {
+async function openCamera({ retry = true } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) {
     message("media-note", "Для камеры откройте приложение по HTTPS или на localhost.", true);
     return;
@@ -683,11 +683,27 @@ async function openCamera() {
     video.srcObject = stream;
     video.hidden = false;
     showMedia();
-    await video.play();
+    message("media-note", "Открываем камеру…");
+    // Some devices grant the stream before delivering the first playable frame.
+    const timeout = setTimeout(() => {
+      if (request !== mediaRevision || !cameraPending) return;
+      if (retry && !document.hidden) {
+        openCamera({ retry: false });
+      } else {
+        stopMedia();
+        message("media-note", "Камера не передаёт кадры. Проверьте подключение и повторите запуск.", true);
+      }
+    }, 5000);
+    try {
+      await video.play();
+    } finally {
+      clearTimeout(timeout);
+    }
     if (request !== mediaRevision) return;
     cameraPending = false;
+    message("media-note");
     get("field-camera").scrollIntoView({ block: "nearest" });
-    if (activeMedia() === video) analyze("field");
+    startLiveAnalysis();
   } catch (error) {
     if (request !== mediaRevision) return;
     stopMedia();
@@ -732,10 +748,17 @@ video.addEventListener("loadedmetadata", () => {
     get("frame").style.setProperty("--ratio", video.videoWidth / video.videoHeight);
   }
 });
-video.addEventListener("loadeddata", () => render());
-video.addEventListener("playing", () => {
-  if (stream && cameraSensors && !cameraPending && !analysis) analyze("field");
+function startLiveAnalysis() {
+  if (stream && cameraSensors && !cameraPending && !analysis && !video.paused && activeMedia() === video) {
+    analyze("field");
+  }
+}
+
+video.addEventListener("loadeddata", () => {
+  render();
+  startLiveAnalysis();
 });
+video.addEventListener("playing", startLiveAnalysis);
 photo.addEventListener("load", () => {
   if (photo.hidden) return;
   get("frame").style.setProperty("--ratio", photo.naturalWidth / photo.naturalHeight);
@@ -1032,6 +1055,22 @@ if (saved && validRoute(saved.code || defaultFieldCode())) {
   if (["left", "right"].includes(saved.lower)) lower.value = saved.lower;
 }
 const url = new URL(location.href);
+let launch;
+if (standalone) {
+  try {
+    const request = JSON.parse(sessionStorage.getItem("vinea-launch"));
+    sessionStorage.removeItem("vinea-launch");
+    if (request && account?.id === request.user && Date.now() - request.created < 30000
+        && validRoute(request.code) && ["left", "right"].includes(request.side)) {
+      launch = request;
+      route.value = request.code;
+      side.value = request.side;
+      settings();
+    }
+  } catch {
+    // The field page also works when session storage is unavailable.
+  }
+}
 const phone = url.searchParams.get("phone");
 if (["left", "right"].includes(phone)) {
   side.value = phone;
@@ -1088,6 +1127,10 @@ if (account || legacyServer) {
   link.hidden = false;
 }
 render();
+if (launch) {
+  get("field-camera").scrollIntoView({ block: "start" });
+  openCamera();
+}
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register(standalone ? "./sw.js?accounts" : "./sw.js").catch(() => {
     message("media-note", "Автономный режим пока недоступен. Проверьте подключение и перезагрузите страницу.");
