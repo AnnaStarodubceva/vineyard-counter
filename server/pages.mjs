@@ -46,8 +46,8 @@ function auth(register) {
       <form id="auth-form" method="post">
         ${register ? '<label>ФИО<input name="name" placeholder="Фамилия Имя Отчество" autocomplete="name" maxlength="60" required></label>' : ""}
         <label>Электронная почта<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-        <label>Пароль<input name="password" type="password" minlength="10" maxlength="256"
-          autocomplete="${register ? "new-password" : "current-password"}" placeholder="От 10 символов" required></label>
+        <label>Пароль<input name="password" type="password" minlength="8" maxlength="256"
+          autocomplete="${register ? "new-password" : "current-password"}" placeholder="От 8 символов" required></label>
         <label hidden>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" required disabled></label>
         <button class="primary" type="submit">${register ? "Получить код" : "Войти"}</button>
         <button type="button" class="auth-link" id="resend" hidden>Отправить код повторно</button>
@@ -156,8 +156,8 @@ export function renderPage(path) {
         <span class="brand-initial" aria-hidden="true">V<img src="/vinea-192.png" alt="" width="192" height="192"></span><span>ineaVision</span>
       </a>
       <a href="/" ${path === "/" ? 'aria-current="page"' : ""}>Главная</a>
-      <a href="/login" id="login-open">Войти</a>
-      <a href="/register" id="register-open">Регистрация</a>
+      ${path === "/login" ? "" : '<a href="/login" id="login-open">Войти</a>'}
+      ${path === "/register" ? "" : '<a href="/register" id="register-open">Регистрация</a>'}
       <a href="/profile" id="account-open" hidden>Личный кабинет</a>
     </nav>
   </header>

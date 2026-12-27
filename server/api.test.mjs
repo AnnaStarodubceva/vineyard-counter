@@ -46,6 +46,8 @@ test("registration, sessions, account isolation, team access and blocking", asyn
 
   const owner = client("owner@example.test");
   const user = client("user@example.test");
+  owner.credentials.password = "abcdefgh";
+  await owner.call("register", { ...owner.credentials, password: "abcdefg" }, undefined, 400);
   const { id } = await owner.register();
   assert.equal((await owner.call("session")).admin, 0);
   db.prepare("UPDATE accounts SET admin=1 WHERE id=?").run(id);
@@ -83,8 +85,8 @@ test("registration, sessions, account isolation, team access and blocking", asyn
   await user.call("login", user.credentials);
   const email = user.credentials.email;
   await owner.call("request-code", { email, purpose: "reset" });
-  const reset = { email, code: inbox.get(email), password: "0123456789" };
-  await owner.call("reset", { ...reset, password: "012345678" }, undefined, 400);
+  const reset = { email, code: inbox.get(email), password: "01234567" };
+  await owner.call("reset", { ...reset, password: "0123456" }, undefined, 400);
   await owner.call("reset", reset);
   assert.ok((await user.call("session")).guest);
   await owner.call("reset", reset, undefined, 400);

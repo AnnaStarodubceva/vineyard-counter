@@ -106,8 +106,9 @@ export async function startAccount() {
     get("register-open").onclick = () => location.assign("/register" + suffix);
     get("account-open").onclick = () => location.assign("/profile");
   } else {
-    get("login-open").hidden = Boolean(profile);
-    get("register-open").hidden = Boolean(profile);
+    for (const link of document.querySelectorAll("#login-open, #register-open")) {
+      link.hidden = Boolean(profile);
+    }
   }
   return profile;
 }

@@ -36,8 +36,8 @@ async function authenticate(db, data, address, send, issue, codes) {
   if (register && (name.length > 60 || !/^\p{L}[\p{L}\p{M}’'\-]*(?: +\p{L}[\p{L}\p{M}’'\-]*)+$/u.test(name))) {
     return send(400, { error: "Укажите фамилию и имя. Отчество добавьте, если оно есть." });
   }
-  if (!requesting && (typeof data.password !== "string" || [...data.password].length < 10 || data.password.length > 256)) {
-    return send(400, { error: "Пароль должен содержать от 10 до 256 символов." });
+  if (!requesting && (typeof data.password !== "string" || [...data.password].length < 8 || data.password.length > 256)) {
+    return send(400, { error: "Пароль должен содержать от 8 до 256 символов." });
   }
   if (hashing >= 4 || limited("ip:" + address) || limited("email:" + email)
     || (requesting && limited("mail:" + email, 5))) {
