@@ -156,6 +156,8 @@ function render() {
   const field = analysis?.mode === "field";
   const locked = routeLocked();
   get("account-open").disabled = locked;
+  get("login-open").disabled = locked;
+  get("register-open").disabled = locked;
   const membership = c && pairing?.membership(c.code);
   for (const control of [route, side, pass, lower]) control.disabled = field || cameraPending;
   side.disabled ||= membership?.role === "operator";

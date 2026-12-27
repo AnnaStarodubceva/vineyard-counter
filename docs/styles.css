@@ -522,3 +522,13 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
 @media (display-mode: standalone) {
   #install-setup { display: none; }
 }
+
+#guest-actions { display: flex; gap: .55rem; margin-left: auto; }
+#login-open { background: transparent; color: #fff5e4; border-color: transparent; }
+#login-open:hover { background: #45273f; }
+@media (max-width: 65rem) {
+  .top-bar:has(#guest-actions:not([hidden])) { flex-wrap: wrap; padding-block: .55rem .8rem; gap: .55rem; }
+  #guest-actions { order: 1; width: 100%; }
+  #guest-actions button { flex: 1; }
+  #login-open { border-color: #a28b92; }
+}

@@ -82,11 +82,11 @@ export async function startAccount() {
   window.addEventListener("storage", (event) => {
     if (event.key === cacheKey && event.oldValue !== event.newValue) location.reload();
   });
-  trigger.hidden = false;
+  const guestActions = get("guest-actions");
   trigger.onclick = () => dialog.showModal();
   let registering = false;
-  get("auth-mode").onclick = () => {
-    registering = !registering;
+  function setMode(register) {
+    registering = register;
     get("register-name").hidden = !registering;
     auth.elements.namedItem("name").required = registering;
     auth.elements.password.autocomplete = registering ? "new-password" : "current-password";
@@ -94,7 +94,14 @@ export async function startAccount() {
     get("auth-mode").textContent = registering ? "Уже есть аккаунт" : "Создать аккаунт";
     get("account-title").textContent = registering ? "Регистрация" : "Личный кабинет";
     status.textContent = "";
-  };
+  }
+  function openAuth(register) {
+    setMode(register);
+    dialog.showModal();
+  }
+  get("auth-mode").onclick = () => setMode(!registering);
+  get("login-open").onclick = () => openAuth(false);
+  get("register-open").onclick = () => openAuth(true);
   auth.onsubmit = async (event) => {
     event.preventDefault();
     auth.inert = true;
@@ -110,6 +117,7 @@ export async function startAccount() {
   try {
     profile = await api("session");
   } catch (error) {
+    trigger.hidden = false;
     status.textContent = error.message;
     if (!navigator.onLine) {
       try {
@@ -127,9 +135,18 @@ export async function startAccount() {
   }
   if (profile.guest) {
     remember(null);
-    if (new URL(location.href).searchParams.has("invite")) dialog.showModal();
+    guestActions.hidden = false;
+    function showLinkedForm() {
+      if (location.hash !== "#register") return;
+      history.replaceState(null, "", location.pathname + location.search);
+      openAuth(true);
+    }
+    window.addEventListener("hashchange", showLinkedForm);
+    showLinkedForm();
+    if (!dialog.open && new URL(location.href).searchParams.has("invite")) openAuth(false);
     return null;
   }
+  trigger.hidden = false;
   remember(profile);
   auth.hidden = true;
   get("account-logout").onclick = async () => {
