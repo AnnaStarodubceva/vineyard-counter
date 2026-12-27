@@ -1,8 +1,32 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
 import { randomInt, timingSafeEqual } from "node:crypto";
 
-export function createMailer(env = process.env) {
-  const { SMTP_HOST: host, SMTP_USER: user, SMTP_PASS: pass, SMTP_FROM: from = user } = env;
+// The Windows setup dialog stores a per-user DPAPI secret outside the web root.
+let cachedSecret;
+function localPassword(host, user) {
+  if (process.platform !== "win32" || host !== "smtp.gmail.com" || !user) return;
+  try {
+    const encrypted = readFileSync("data/gmail.dpapi", "utf8").trim();
+    if (cachedSecret?.encrypted !== encrypted) {
+      const script = '$ErrorActionPreference="Stop"; Add-Type -AssemblyName System.Security; ' +
+        '$data=[Convert]::FromBase64String([Console]::ReadLine()); ' +
+        '$bytes=[Security.Cryptography.ProtectedData]::Unprotect($data,$null,"CurrentUser"); ' +
+        '[Console]::Write([Text.Encoding]::ASCII.GetString($bytes))';
+      const value = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
+        { input: encrypted + "\n", encoding: "utf8", windowsHide: true, timeout: 6000, stdio: "pipe" });
+      cachedSecret = { encrypted, value };
+    }
+    return cachedSecret.value;
+  } catch {
+    return undefined;
+  }
+}
+
+export function smtpConnection(env = process.env) {
+  const { SMTP_HOST: host, SMTP_USER: user, SMTP_PASS: password, SMTP_FROM: from = user } = env;
+  const pass = password || localPassword(host, user);
   if (!host || !user || !pass || !from) return null;
   const port = Number(env.SMTP_PORT || 465);
   const smtp = nodemailer.createTransport({
@@ -10,6 +34,13 @@ export function createMailer(env = process.env) {
     connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000,
     disableFileAccess: true, disableUrlAccess: true,
   });
+  return { smtp, from };
+}
+
+export function createMailer(env = process.env) {
+  const connection = smtpConnection(env);
+  if (!connection) return null;
+  const { smtp, from } = connection;
   return async (email, purpose, code) => {
     const subject = purpose === "register" ? "Подтверждение почты" : "Восстановление доступа";
     await smtp.sendMail({
@@ -22,11 +53,12 @@ export function createMailer(env = process.env) {
 }
 
 // Ephemeral challenges for the single-process SQLite server. Restart invalidates pending codes.
-export function challenges(deliver, now = Date.now) {
+export function challenges(sender, now = Date.now, getMailer = () => sender) {
   const pending = new Map();
   const key = (email, purpose) => purpose + ":" + email;
   return {
     async request(email, purpose, eligible, send) {
+      const deliver = getMailer();
       if (!deliver) return send(503, { error: "Отправка писем ещё не настроена. Обратитесь к администратору VineaVision." });
       const id = key(email, purpose);
       const time = now();
@@ -68,4 +100,5 @@ export function challenges(deliver, now = Date.now) {
   };
 }
 
-export const emailCodes = challenges(createMailer());
+// Read the current configuration for each request so setup needs no restart.
+export const emailCodes = challenges(null, Date.now, createMailer);

@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "start": "node --env-file-if-exists=.env serve.mjs",
+    "mail:check": "node --env-file-if-exists=.env server/check-mail.mjs",
     "test": "node --test server/api.test.mjs sync/worker.test.mjs"
   },
   "dependencies": {
