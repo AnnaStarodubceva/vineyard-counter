@@ -1,3 +1,4 @@
+import { challenges } from "./mail.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -7,7 +8,9 @@ import { api } from "./api.mjs";
 
 test("registration, sessions, account isolation, team access and blocking", async (t) => {
   const db = connect(":memory:");
-  const server = createServer((req, res) => api(db, req, res, origin, req.url));
+  const inbox = new Map();
+  const codes = challenges(async (email, purpose, code) => inbox.set(email, code));
+  const server = createServer((req, res) => api(db, req, res, origin, req.url, codes));
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = "http://127.0.0.1:" + server.address().port;
@@ -32,16 +35,21 @@ test("registration, sessions, account isolation, team access and blocking", asyn
       if (data.id) id = data.id;
       return data;
     }
-    const credentials = { email, name: "Анна", password: crypto.randomUUID() };
-    return { call, credentials };
+    const credentials = { email, name: "Иванова Анна Петровна", password: crypto.randomUUID() };
+    async function register() {
+      await call("request-code", { email, name: credentials.name, purpose: "register" });
+      assert.ok((await call("session")).guest);
+      return call("register", { ...credentials, code: inbox.get(email) }, undefined, 201);
+    }
+    return { call, credentials, register };
   }
 
   const owner = client("owner@example.test");
   const user = client("user@example.test");
-  const { id } = await owner.call("register", owner.credentials, undefined, 201);
+  const { id } = await owner.register();
   assert.equal((await owner.call("session")).admin, 0);
   db.prepare("UPDATE accounts SET admin=1 WHERE id=?").run(id);
-  const guest = await user.call("register", user.credentials, undefined, 201);
+  const guest = await user.register();
   await user.call("register", user.credentials, undefined, 409);
   await user.call("users", {}, undefined, 403);
   await user.call("access", { target: id, blocked: true }, undefined, 403);
@@ -73,6 +81,35 @@ test("registration, sessions, account isolation, team access and blocking", asyn
   await user.call("login", user.credentials, undefined, 401);
   await owner.call("access", { target: guest.id, blocked: false });
   await user.call("login", user.credentials);
+  const email = user.credentials.email;
+  await owner.call("request-code", { email, purpose: "reset" });
+  const reset = { email, code: inbox.get(email), password: "0123456789" };
+  await owner.call("reset", { ...reset, password: "012345678" }, undefined, 400);
+  await owner.call("reset", reset);
+  assert.ok((await user.call("session")).guest);
+  await owner.call("reset", reset, undefined, 400);
+  await user.call("login", user.credentials, undefined, 401);
+  await user.call("login", reset);
   await user.call("logout");
   assert.ok((await user.call("session")).guest);
+});
+
+test("code purpose, cooldown, attempts, replacement and expiration", async () => {
+  let time = 0;
+  let code;
+  const codes = challenges(async (_, __, value) => { code = value; }, () => time);
+  const request = () => codes.request("a", "register", true, s => s);
+  assert.equal(await request(), 200);
+  assert.equal(await request(), 429);
+  assert.equal(codes.consume("a", "reset", code), false);
+  assert.equal(codes.consume("b", "register", code), false);
+  for (let i = 0; i < 5; i++) assert.equal(codes.consume("a", "register", "invalid"), false);
+  assert.equal(codes.consume("a", "register", code), false);
+  time += 60000;
+  assert.equal(await request(), 200);
+  time += 600000;
+  assert.equal(codes.consume("a", "register", code), false);
+  assert.equal(await request(), 200);
+  assert.equal(codes.consume("a", "register", code), true);
+  assert.equal(codes.consume("a", "register", code), false);
 });

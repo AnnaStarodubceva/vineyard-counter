@@ -44,11 +44,15 @@ function auth(register) {
       <h1>${register ? "Регистрация" : "Вход"}</h1>
       <p>${register ? "Создайте профиль для совместных замеров с двух телефонов." : "Войдите, чтобы продолжить работу со своими участками."}</p>
       <form id="auth-form" method="post">
-        ${register ? '<label>Имя в отчётах<input name="name" autocomplete="name" maxlength="60" required></label>' : ""}
+        ${register ? '<label>ФИО<input name="name" placeholder="Фамилия Имя Отчество" autocomplete="name" maxlength="60" required></label>' : ""}
         <label>Электронная почта<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-        <label>Пароль<input name="password" type="password" minlength="12" maxlength="256"
-          autocomplete="${register ? "new-password" : "current-password"}" placeholder="От 12 символов" required></label>
-        <button class="primary">${register ? "Зарегистрироваться" : "Войти"}</button>
+        <label>Пароль<input name="password" type="password" minlength="10" maxlength="256"
+          autocomplete="${register ? "new-password" : "current-password"}" placeholder="От 10 символов" required></label>
+        <label hidden>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" required disabled></label>
+        <button class="primary" type="submit">${register ? "Получить код" : "Войти"}</button>
+        <button type="button" class="auth-link" id="resend" hidden>Отправить код повторно</button>
+        <button type="button" class="auth-link" id="edit-email" hidden>Изменить данные</button>
+        ${register ? "" : '<button type="button" class="auth-link" id="forgot">Забыли пароль?</button>'}
       </form>
       <p id="account-message" role="status"></p>
       <p>${register ? 'Уже есть аккаунт? <a href="/login">Войти</a>' : 'Впервые здесь? <a href="/register">Зарегистрироваться</a>'}</p>
@@ -111,7 +115,7 @@ function profile() {
         <form method="dialog" class="section-header"><h2 id="settings-title">Мой профиль</h2><button aria-label="Закрыть">×</button></form>
         <p id="account-info"></p>
         <form id="account-form" method="post">
-          <label>Имя в отчётах<input id="account-name" autocomplete="name" maxlength="60" required></label>
+          <label>ФИО<input id="account-name" autocomplete="name" maxlength="60" required></label>
           <button class="primary">Сохранить имя</button>
         </form>
         <p id="settings-message" role="status"></p>

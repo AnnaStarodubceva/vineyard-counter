@@ -1,3 +1,4 @@
+import { emailCodes } from "./mail.mjs";
 import { argon2, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import worker from "../sync/worker.mjs";
@@ -9,10 +10,10 @@ const lifetime = 14 * 86400;
 const attempts = new Map();
 let hashing = 0;
 
-function limited(key) {
+function limited(key, max = 20) {
   const now = Date.now();
   const entry = attempts.get(key);
-  if (entry?.until > now) return ++entry.count > 20;
+  if (entry?.until > now) return ++entry.count > max;
   if (attempts.size >= 10000) {
     for (const [id, value] of attempts) if (value.until <= now) attempts.delete(id);
     if (attempts.size >= 10000) return true;
@@ -21,20 +22,34 @@ function limited(key) {
   return false;
 }
 
-async function authenticate(db, data, address, send, issue) {
+async function authenticate(db, data, address, send, issue, codes) {
   const email = typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
   const name = typeof data.name === "string" ? data.name.trim() : "";
-  const register = data.action === "register";
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    || typeof data.password !== "string" || data.password.length < 12 || data.password.length > 256
-    || (register && (!name || name.length > 60))) {
-    return send(400, { error: "Проверьте имя, почту и пароль (12–256 символов)." });
+  const requesting = data.action === "request-code";
+  const purpose = requesting ? data.purpose : data.action;
+  const register = purpose === "register";
+  const reset = purpose === "reset";
+  if (requesting && !register && !reset) return send(400, { error: "Неверный тип запроса." });
+  if (email.length > 254 || !/^[^\s@,;<>:"()\\]+@[^\s@,;<>:"()\\]+\.[^\s@,;<>:"()\\]+$/.test(email)) {
+    return send(400, { error: "Проверьте адрес электронной почты." });
   }
-  if (hashing >= 4 || limited("ip:" + address) || limited("email:" + email)) {
+  if (register && (name.length > 60 || !/^\p{L}[\p{L}\p{M}’'\-]*(?: +\p{L}[\p{L}\p{M}’'\-]*)+$/u.test(name))) {
+    return send(400, { error: "Укажите фамилию и имя. Отчество добавьте, если оно есть." });
+  }
+  if (!requesting && (typeof data.password !== "string" || [...data.password].length < 10 || data.password.length > 256)) {
+    return send(400, { error: "Пароль должен содержать от 10 до 256 символов." });
+  }
+  if (hashing >= 4 || limited("ip:" + address) || limited("email:" + email)
+    || (requesting && limited("mail:" + email, 5))) {
     return send(429, { error: "Слишком много попыток. Повторите позже." });
   }
   const existing = db.prepare("SELECT * FROM accounts WHERE email=?").get(email);
-  const [salt, expected] = existing ? existing.password_hash.split(":") : [randomBytes(16).toString("hex")];
+  if (register && existing) return send(409, { error: "Эта почта уже зарегистрирована. Войдите в аккаунт." });
+  if (requesting) return codes.request(email, purpose, existing && !existing.blocked, send);
+  if ((register || reset) && (!codes.consume(email, purpose, data.code) || (reset && !existing))) {
+    return send(400, { error: "Код неверный или истёк. Проверьте письмо или запросите новый код." });
+  }
+  const [salt, expected] = existing && !reset ? existing.password_hash.split(":") : [randomBytes(16).toString("hex")];
   let hash;
   hashing++;
   try {
@@ -45,12 +60,23 @@ async function authenticate(db, data, address, send, issue) {
   } finally {
     hashing--;
   }
-  if (!register && (!existing || !timingSafeEqual(hash, Buffer.from(expected, "hex")) || existing.blocked)) {
+  if (!register && !reset && (!existing || !timingSafeEqual(hash, Buffer.from(expected, "hex")) || existing.blocked)) {
     return send(401, { error: "Вход недоступен. Проверьте почту и пароль." });
   }
   const id = existing?.id ?? randomUUID();
   db.exec("BEGIN IMMEDIATE");
   try {
+    if (reset) {
+      const changed = db.prepare("UPDATE accounts SET password_hash=? WHERE id=? AND blocked=0 AND password_hash=?")
+        .run(salt + ":" + hash.toString("hex"), id, existing.password_hash);
+      if (!changed.changes) {
+        db.exec("ROLLBACK");
+        return send(400, { error: "Не удалось сменить пароль. Запросите новый код." });
+      }
+      db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);
+      db.exec("COMMIT");
+      return send(200, { changed: true });
+    }
     if (register) {
       const result = db.prepare(`INSERT INTO accounts(id,email,name,password_hash,created_at)
         VALUES(?,?,?,?,?) ON CONFLICT(email) DO NOTHING`).run(id, email, name, salt + ":" + hash.toString("hex"), Date.now());
@@ -59,7 +85,7 @@ async function authenticate(db, data, address, send, issue) {
         return send(409, { error: "Эта почта уже зарегистрирована. Войдите в аккаунт." });
       }
     }
-    if (!db.prepare("SELECT 1 FROM accounts WHERE id=? AND blocked=0").get(id)) {
+    if (!db.prepare("SELECT 1 FROM accounts WHERE id=? AND blocked=0 AND password_hash=?").get(id, salt + ":" + hash.toString("hex"))) {
       db.exec("ROLLBACK");
       return send(403, { error: "Доступ закрыт." });
     }
@@ -72,7 +98,7 @@ async function authenticate(db, data, address, send, issue) {
   send(register ? 201 : 200, { id });
 }
 
-export async function api(db, request, response, origin, path) {
+export async function api(db, request, response, origin, path, codes = emailCodes) {
   response.setHeader("Cache-Control", "no-store");
   const send = (status, data) => {
     response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -110,8 +136,8 @@ export async function api(db, request, response, origin, path) {
   const account = db.prepare(`SELECT id,email,name,admin FROM accounts JOIN sessions ON accounts.id=sessions.user_id
     WHERE digest=? AND expires_at>? AND blocked=0`).get(key, Date.now());
   if (path === "/api/account") {
-    if (["register", "login"].includes(data.action)) {
-      return authenticate(db, data, request.socket.remoteAddress, send, issue);
+    if (["register", "login", "request-code", "reset"].includes(data.action)) {
+      return authenticate(db, data, request.socket.remoteAddress, send, issue, codes);
     }
     if (data.action === "session") return send(200, account ?? { guest: true });
     if (data.action === "logout") {

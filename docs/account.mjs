@@ -9,7 +9,7 @@ async function api(action, params = {}) {
     keepalive: action === "add-plot",
     redirect: "error",
     cache: "no-store",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(action === "request-code" ? 40000 : 8000),
   }).catch(() => null);
   if (!response) throw new Error("Сервер недоступен. Проверьте соединение и повторите вход.");
   const data = await response.json().catch(() => null);
@@ -115,17 +115,100 @@ export async function startAccount() {
 
 export function setupAuth(register, destination) {
   const form = get("auth-form");
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    form.inert = true;
-    try {
-      await api(register ? "register" : "login", Object.fromEntries(new FormData(form)));
-      location.replace(destination);
-    } catch (error) {
-      get("account-message").textContent = error.message;
-      form.inert = false;
+  const { email, password, code } = form.elements;
+  const name = form.elements.namedItem("name");
+  const message = get("account-message");
+  const title = document.querySelector(".auth-content h1");
+  const note = title.nextElementSibling;
+  const submit = form.querySelector("[type=submit]");
+  const forgot = get("forgot");
+  const resend = get("resend");
+  let mode = register ? "register" : "login";
+  let verifying = false;
+  let timer;
+
+  function show(input, visible) {
+    if (!input) return;
+    input.disabled = !visible;
+    input.closest("label").hidden = !visible;
+  }
+
+  function render() {
+    const reset = mode === "reset";
+    title.textContent = verifying ? "Проверьте почту" : register ? "Регистрация" : reset ? "Сброс пароля" : "Вход";
+    note.textContent = verifying
+      ? (reset ? "Если аккаунт существует, код придёт на " : "Код отправлен на ") + email.value + ". Он действует 10 минут."
+      : register ? "Укажите свои данные. Мы пришлём код подтверждения на почту."
+      : reset ? "Введите почту, которую указали при регистрации." : "Войдите, чтобы продолжить работу со своими участками.";
+    show(name, !verifying);
+    show(email, !verifying);
+    show(code, verifying);
+    show(password, reset ? verifying : !verifying);
+    if (reset) form.insertBefore(code.parentElement, password.parentElement);
+    password.parentElement.firstChild.textContent = reset ? "Новый пароль" : "Пароль";
+    password.autocomplete = mode === "login" ? "current-password" : "new-password";
+    if (forgot) {
+      forgot.hidden = verifying;
+      forgot.textContent = reset ? "Вернуться ко входу" : "Забыли пароль?";
     }
+    resend.hidden = get("edit-email").hidden = !verifying;
+    submit.textContent = mode === "login" ? "Войти" : !verifying ? "Получить код"
+      : reset ? "Сохранить пароль" : "Подтвердить и войти";
+    message.textContent = "";
+    code.value = "";
+  }
+
+  function back(next) {
+    clearInterval(timer);
+    if (mode !== next) password.value = "";
+    mode = next;
+    verifying = false;
+    render();
+    email.focus();
+  }
+  if (forgot) forgot.onclick = () => back(mode === "login" ? "reset" : "login");
+  get("edit-email").onclick = () => back(mode);
+  async function run(task) {
+    if (form.inert) return;
+    form.inert = true;
+    message.textContent = "Подождите…";
+    try {
+      const target = await task();
+      form.inert = false;
+      target?.focus();
+    } catch (error) {
+      form.inert = false;
+      message.textContent = error.message;
+    }
+  }
+  async function requestCode() {
+    await api("request-code", { purpose: mode, email: email.value, name: name?.value });
+    verifying = true;
+    render();
+    const end = Date.now() + 60000;
+    function tick() {
+      const seconds = Math.ceil((end - Date.now()) / 1000);
+      resend.disabled = seconds > 0;
+      resend.textContent = seconds > 0 ? "Повторная отправка через " + seconds + " с" : "Отправить код повторно";
+      if (seconds <= 0) clearInterval(timer);
+    }
+    timer = setInterval(tick, 1000);
+    tick();
+    return code;
+  }
+  resend.onclick = () => run(requestCode);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    run(async () => {
+      if (mode !== "login" && !verifying) return requestCode();
+      await api(mode, { email: email.value, name: name?.value, code: code.value, password: password.value });
+      if (mode !== "reset") return location.replace(destination);
+      back("login");
+      message.textContent = "Пароль изменён. Войдите с новым паролем.";
+      return password;
+    });
   };
+  render();
 }
 
 export async function setupProfile(profile) {

@@ -671,3 +671,23 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   .welcome p { margin-top: 1.1rem; line-height: 1.52; }
   .welcome em { font-size: .63em; }
 }
+
+.auth-content p { overflow-wrap: anywhere; }
+.site .auth-content .auth-link {
+  background: transparent;
+  border: none;
+  color: var(--plum);
+  box-shadow: none;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.site .auth-content .auth-link:disabled { text-decoration: none; color: var(--muted); }
+.site .auth-content input[name="code"] {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .33em;
+  text-align: center;
+}
+.site .auth-content input[name="code"]::placeholder { letter-spacing: normal; font-size: 1rem; }
+.auth-content [hidden] { display: none !important; }

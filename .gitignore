@@ -2,3 +2,6 @@ data/
 models/
 *.asv
 *.prj
+
+.env
+node_modules/
