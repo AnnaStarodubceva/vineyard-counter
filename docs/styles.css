@@ -104,16 +104,17 @@ button:disabled { opacity: .48; cursor: default; }
   font: 600 clamp(2.05rem, 4vw, 2.65rem)/.9 var(--serif);
 }
 .brand-initial {
+  margin-right: .055em;
   position: relative;
   color: transparent;
 }
 .brand-initial img {
   position: absolute;
   /* Match the letter in the icon to the Cormorant V, leaving room for its leaf. */
-  top: -.27em;
-  left: -.23em;
-  width: 1.16em;
-  height: 1.31em;
+  top: -.395em;
+  left: -.31em;
+  width: 1.32em;
+  height: 1.47em;
   filter: contrast(1.06);
   mix-blend-mode: lighten;
 }

@@ -7,6 +7,23 @@ import { initDemo, setupPairing } from "./route-workspace.mjs";
 
 const standalone = document.documentElement.hasAttribute("data-accounts");
 const account = standalone ? await (await import("./account.mjs")).startAccount() : null;
+let launch;
+if (standalone) {
+  try {
+    const request = JSON.parse(sessionStorage.getItem("vinea-launch"));
+    sessionStorage.removeItem("vinea-launch");
+    const age = Date.now() - request?.created;
+    if (account && request?.user === account.id && age >= 0 && age < 30000 &&
+        validRoute(request.code) && ["left", "right"].includes(request.side)) launch = request;
+  } catch {
+    // A missing handoff requires a new start from the dashboard.
+  }
+  if (!launch) {
+    location.replace((account ? "/profile" : "/login") + location.search);
+  } else {
+    document.body.hidden = false;
+  }
+}
 const legacyServer = location.origin === new URL(sharedReportUrl).origin;
 const get = (id) => document.getElementById(id);
 const route = get("route");
@@ -639,6 +656,7 @@ function saveInterruptedField() {
 }
 
 async function openCamera({ retry = true } = {}) {
+  if (standalone && !launch) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     message("media-note", "Для камеры откройте приложение по HTTPS или на localhost.", true);
     return;
@@ -1055,21 +1073,10 @@ if (saved && validRoute(saved.code || defaultFieldCode())) {
   if (["left", "right"].includes(saved.lower)) lower.value = saved.lower;
 }
 const url = new URL(location.href);
-let launch;
-if (standalone) {
-  try {
-    const request = JSON.parse(sessionStorage.getItem("vinea-launch"));
-    sessionStorage.removeItem("vinea-launch");
-    if (request && account?.id === request.user && Date.now() - request.created < 30000
-        && validRoute(request.code) && ["left", "right"].includes(request.side)) {
-      launch = request;
-      route.value = request.code;
-      side.value = request.side;
-      settings();
-    }
-  } catch {
-    // The field page also works when session storage is unavailable.
-  }
+if (launch) {
+  route.value = launch.code;
+  side.value = launch.side;
+  settings();
 }
 const phone = url.searchParams.get("phone");
 if (["left", "right"].includes(phone)) {
@@ -1090,7 +1097,7 @@ if (validRoute(linkedRoute) && (standalone || legacyServer)) {
 get("mounting").open = !side.value;
 loadGuide();
 initDemo();
-if (account || legacyServer) {
+if (launch || legacyServer) {
   pairing = setupPairing({ profile: account?.id, config, readLocal, writeLocal, chooseRoute, nameFor: routeName, side, message, render });
   const initial = config();
   const member = initial && pairing.membership(initial.code);
@@ -1120,7 +1127,7 @@ if (account || legacyServer) {
   });
   message("shared-report-status", "Подключаем общий отчёт…");
   sharedReport.selectRoute(config());
-  pairing.join();
+  if (!standalone) pairing.join();
 } else if (!standalone) {
   const link = get("shared-report-link");
   link.href = sharedReportUrl;

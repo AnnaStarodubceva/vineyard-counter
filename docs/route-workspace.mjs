@@ -30,6 +30,22 @@ function paintInvite(canvas, url) {
   }
 }
 
+export async function teamRequest(profile, device, action, payload) {
+  const response = await fetch("/api/team", {
+    method: "POST",
+    credentials: "same-origin",
+    redirect: "error",
+    headers: { "X-Vinea-Profile": profile, "Content-Type": "application/json" },
+    body: JSON.stringify({ action, device, ...payload }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error ?? "Не удалось подключиться к общему отчёту.");
+  }
+  return response.json();
+}
+
 export function setupPairing({ profile, config, readLocal, writeLocal, chooseRoute, nameFor, side, message, render }) {
   let device = readLocal("team-device");
   if (!device) {
@@ -44,21 +60,7 @@ export function setupPairing({ profile, config, readLocal, writeLocal, chooseRou
     return readLocal(`team:${code}`);
   }
 
-  async function request(action, payload) {
-    const response = await fetch("/api/team", {
-      method: "POST",
-      credentials: "same-origin",
-      redirect: "error",
-      headers: { "X-Vinea-Profile": profile, "Content-Type": "application/json" },
-      body: JSON.stringify({ action, device, ...payload }),
-      signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error ?? "Не удалось подключиться к общему отчёту.");
-    }
-    return response.json();
-  }
+  const request = (action, payload) => teamRequest(profile, device, action, payload);
 
   function status(code, team) {
     if (team?.role) {
@@ -87,7 +89,7 @@ export function setupPairing({ profile, config, readLocal, writeLocal, chooseRou
     message("invite-note", "Создаём приглашение…");
     try {
       const data = await request("invite", { code: c.code, name: nameFor(c.code), side: side.value });
-      const link = new URL(location.pathname, location.origin);
+      const link = new URL(profile ? "/profile" : location.pathname, location.origin);
       link.searchParams.set("invite", data.token);
       get("invite-url").value = link.href;
       paintInvite(qr, link.href);

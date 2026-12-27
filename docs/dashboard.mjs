@@ -138,6 +138,34 @@ export async function dashboard(profile, api) {
   }
 
   add.disabled = true;
+  const params = new URLSearchParams(location.search);
+  const token = params.get("invite");
+  if (token && !profile.offline) {
+    try {
+      const { teamRequest } = await import("./route-workspace.mjs");
+      const device = read("team-device") || crypto.randomUUID();
+      if (!save("team-device", device)) return;
+      const { code, team } = await teamRequest(profile.id, device, "join", { token });
+      if (!save("team:" + code, { role: team.role, side: team.side }) ||
+          !save("route-name:" + code, team.name)) return;
+      selected = code;
+      save("settings", { version: 3, code, pass: "1", side: team.side, lower: "left" });
+      window.history.replaceState(null, "", "/profile");
+      message.textContent = "Телефон подключён к участку «" + team.name + "».";
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  } else if (token) {
+    message.textContent = "Для подключения по приглашению нужен интернет.";
+  } else {
+    const route = params.get("route");
+    const phone = params.get("phone");
+    if (validRoute(route)) {
+      getPlot(route);
+      selected = route;
+    }
+    if (["left", "right"].includes(phone)) preferred = phone;
+  }
   let remote = [];
   if (!profile.offline) {
     try {

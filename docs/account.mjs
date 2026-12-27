@@ -105,7 +105,6 @@ export async function startAccount() {
     get("login-open").onclick = () => location.assign("/login" + suffix);
     get("register-open").onclick = () => location.assign("/register" + suffix);
     get("account-open").onclick = () => location.assign("/profile");
-    if (!profile && invite && navigator.onLine) location.replace("/login" + suffix);
   } else {
     get("login-open").hidden = Boolean(profile);
     get("register-open").hidden = Boolean(profile);

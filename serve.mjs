@@ -107,6 +107,7 @@ createServer(async (request, response) => {
     response.writeHead(200, { "Content-Type": assets.get(filename), "Cache-Control": "no-cache" });
     response.end(filename === "index.html"
       ? content.toString().replace('<html lang="ru">', '<html lang="ru" data-accounts>')
+        .replace('<body id="page-top">', '<body id="page-top" hidden>')
       : content);
   } catch {
     response.writeHead(500).end();

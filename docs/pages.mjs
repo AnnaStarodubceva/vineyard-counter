@@ -17,7 +17,7 @@ if (url.pathname === "/" || url.pathname === "/index.html") {
   window.addEventListener("hashchange", handleRegistrationLink);
   if (["invite", "phone", "route"].some((key) => url.searchParams.has(key)) ||
     ["#route-setup", "#field-camera", "#field-report"].includes(url.hash)) {
-    location.replace("/field" + url.search + url.hash);
+    location.replace("/profile" + url.search);
   }
   const demo = document.getElementById("demo-video");
   demo.muted = true;
@@ -48,7 +48,7 @@ const session = await startAccount();
 const invitation = url.searchParams.get("invite");
 const suffix = invitation ? "?invite=" + encodeURIComponent(invitation) : "";
 if (document.getElementById("auth-form")) {
-  const destination = invitation ? "/field" + suffix : "/profile";
+  const destination = "/profile" + suffix;
   if (session) location.replace(destination);
   else {
     for (const link of document.querySelectorAll('a[href="/login"], a[href="/register"]')) {
@@ -59,5 +59,5 @@ if (document.getElementById("auth-form")) {
 }
 if (url.pathname === "/profile") {
   if (session) await setupProfile(session);
-  else location.replace("/login");
+  else location.replace("/login" + suffix);
 }
