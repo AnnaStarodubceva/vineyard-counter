@@ -22,7 +22,7 @@
       <nav class="top-nav" aria-label="Разделы приложения">
         <a href="#route-setup">Маршрут</a>
         <a href="#field-camera">Камера</a>
-        <a href="#field-report">Отчёт</a>
+        <a href="#demo-run">Демо-проезд</a>
       </nav>
       <div id="guest-actions" hidden>
         <button type="button" id="login-open">Войти</button>
@@ -53,7 +53,7 @@
             </h1>
             <div class="quick-controls">
               <button type="button" class="primary" id="camera">Начать проезд</button>
-              <button type="button" id="play-demo">Попробовать демо</button>
+              <button type="button" id="play-demo">Смотреть демо</button>
             </div>
             <div class="start-context">
               <span id="active-route"></span>
@@ -65,36 +65,6 @@
           </div>
         </div>
         <div class="hero-visual" aria-label="Как работает VineaVision" role="group">
-          <figure class="hero-slide" aria-hidden="false">
-            <div class="flyover">
-              <picture>
-                <source media="(max-width: 45rem)" srcset="vinea-parcels-mobile.webp">
-                <img class="trace-photo" src="vinea-parcels.webp" width="1360" height="1020" fetchpriority="high" decoding="async" alt="">
-              </picture>
-              <canvas class="trace-ink" aria-hidden="true"></canvas>
-            </div>
-            <figcaption>Два ряда за один проезд</figcaption>
-          </figure>
-          <figure class="hero-slide" aria-hidden="true">
-            <div class="flyover trunks-frame">
-              <img class="scene-photo trunks-photo" src="vinea-trunks.webp" width="1360" height="907" fetchpriority="low" decoding="async" loading="lazy" alt="">
-              <canvas class="trace-ink" aria-hidden="true"></canvas>
-            </div>
-            <figcaption>Распознавание штамбов камерой</figcaption>
-          </figure>
-          <figure class="hero-slide" aria-hidden="true">
-            <div class="flyover lane-frame">
-              <img class="scene-photo lane-photo" src="vinea-lane.webp" width="1360" height="907" fetchpriority="low" decoding="async" loading="lazy" alt="">
-              <canvas class="trace-ink" aria-hidden="true"></canvas>
-            </div>
-            <figcaption>Подсчёт кустов по ходу движения</figcaption>
-          </figure>
-          <div class="slideshow-controls" aria-label="Управление слайд-шоу" role="group" hidden>
-            <button type="button" class="scene-select" aria-label="Вид сверху" aria-pressed="true"></button>
-            <button type="button" class="scene-select" aria-label="Крупный план лозы" aria-pressed="false"></button>
-            <button type="button" class="scene-select" aria-label="Вид вдоль рядов" aria-pressed="false"></button>
-            <button type="button" class="scene-toggle" aria-label="Приостановить слайд-шоу"><span aria-hidden="true"></span></button>
-          </div>
         </div>
       </div>
       <div class="setup-shelf">
@@ -193,45 +163,38 @@
           </div>
           <button type="button" id="save">Сохранить результат</button>
         </details>
+        <details class="report" id="field-report">
+          <summary>Проверка и выгрузка замеров</summary>
+          <div class="section-header">
+            <strong>Подтверждено</strong>
+            <span class="row-label" id="total">0 кустов</span>
+          </div>
+          <div class="report-tools">
+            <p id="report-context"></p>
+            <label class="report-filter"><input type="checkbox" id="review-only"> Требуют проверки <span id="review-count"></span></label>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th scope="col">Ряд</th><th scope="col">Проезд</th><th scope="col">Кусты</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead><tbody id="results"></tbody></table>
+          </div>
+          <div class="actions">
+            <button type="button" id="export-json">Скачать замеры</button>
+            <button type="button" id="import-json">Импорт с телефона</button>
+            <button type="button" id="export-csv">Скачать CSV</button>
+            <input type="file" id="measure-file" accept=".json,application/json" hidden>
+          </div>
+          <p class="notice" id="report-note" role="status" hidden></p>
+        </details>
         <p class="notice" id="count-note" role="status" hidden></p>
+        <p class="notice" id="shared-report-status" role="status" hidden></p>
       </section>
 
-      <section class="panel report" id="field-report" aria-labelledby="report-title">
-        <div class="section-header">
-          <h2 id="report-title">Отчёт по рядам</h2>
-          <span class="row-label" id="total">0 кустов</span>
-        </div>
-        <div class="report-tools">
-          <p id="report-context"></p>
-          <label class="report-filter"><input type="checkbox" id="review-only"> Требуют проверки <span id="review-count"></span></label>
-        </div>
-        <p class="notice" id="shared-report-status" role="status" hidden></p>
-        <div class="table-wrap">
-          <table><thead><tr><th scope="col">Ряд</th><th scope="col">Проезд</th><th scope="col">Кусты</th><th scope="col"><span class="sr-only">Действия</span></th></tr></thead><tbody id="results"></tbody></table>
-        </div>
-        <div class="actions">
-          <button type="button" id="export-json">Скачать замеры</button>
-          <button type="button" id="import-json">Импорт с телефона</button>
-          <button type="button" id="export-csv">Скачать CSV</button>
-          <input type="file" id="measure-file" accept=".json,application/json" hidden>
-        </div>
-        <p class="notice" id="report-note" role="status" hidden></p>
+      <section class="panel" id="demo-run" aria-labelledby="demo-title">
+        <h2 id="demo-title">Демо-проезд</h2>
+        <p class="demo-caption">Учебное видео · 5 секунд</p>
+        <video id="demo-video" controls playsinline muted preload="auto" aria-label="Учебный проезд. Один штамб пересекает линию подсчёта." src="demo.mp4"></video>
       </section>
     </div>
   </main>
-  <dialog id="demo-run" aria-labelledby="demo-title">
-    <h2 id="demo-title">Демо-проезд</h2>
-    <p>На примере двух кустов покажем, как камера считает и заполняет отчёт.</p>
-    <div class="demo-frame" aria-hidden="true">
-      <img src="vinea-trunks.webp" alt="" width="1360" height="907">
-      <span class="demo-line"></span>
-      <span id="demo-mark" hidden></span>
-    </div>
-    <div class="demo-score"><span>Ряд 1</span><output id="demo-total" aria-live="polite">0 кустов</output></div>
-    <p class="notice" id="demo-note" role="status">Отслеживаем основания кустов в рабочей зоне.</p>
-    <div class="demo-result" id="demo-result" hidden>Отчёт по демо · ряд 1 · 2 куста</div>
-    <form class="actions" method="dialog"><button type="button" id="restart-demo">Повторить</button><button type="submit">Закрыть</button></form>
-  </dialog>
   <dialog id="new-route-dialog" aria-labelledby="new-route-title">
     <h2 id="new-route-title">Новый участок</h2>
     <form id="route-form">

@@ -1,4 +1,35 @@
 const figure = document.querySelector(".hero-visual");
+figure.innerHTML = `
+          <figure class="hero-slide" aria-hidden="false">
+            <div class="flyover">
+              <picture>
+                <source media="(max-width: 45rem)" srcset="vinea-parcels-mobile.webp">
+                <img class="trace-photo" src="vinea-parcels.webp" width="1360" height="1020" fetchpriority="high" decoding="async" alt="">
+              </picture>
+              <canvas class="trace-ink" aria-hidden="true"></canvas>
+            </div>
+            <figcaption>Два ряда за один проезд</figcaption>
+          </figure>
+          <figure class="hero-slide" aria-hidden="true">
+            <div class="flyover trunks-frame">
+              <img class="scene-photo trunks-photo" src="vinea-trunks.webp" width="1360" height="907" fetchpriority="low" decoding="async" loading="lazy" alt="">
+              <canvas class="trace-ink" aria-hidden="true"></canvas>
+            </div>
+            <figcaption>Распознавание штамбов камерой</figcaption>
+          </figure>
+          <figure class="hero-slide" aria-hidden="true">
+            <div class="flyover lane-frame">
+              <img class="scene-photo lane-photo" src="vinea-lane.webp" width="1360" height="907" fetchpriority="low" decoding="async" loading="lazy" alt="">
+              <canvas class="trace-ink" aria-hidden="true"></canvas>
+            </div>
+            <figcaption>Подсчёт кустов по ходу движения</figcaption>
+          </figure>
+          <div class="slideshow-controls" aria-label="Управление слайд-шоу" role="group" hidden>
+            <button type="button" class="scene-select" aria-label="Вид сверху" aria-pressed="true"></button>
+            <button type="button" class="scene-select" aria-label="Крупный план лозы" aria-pressed="false"></button>
+            <button type="button" class="scene-select" aria-label="Вид вдоль рядов" aria-pressed="false"></button>
+            <button type="button" class="scene-toggle" aria-label="Приостановить слайд-шоу"><span aria-hidden="true"></span></button>
+          </div>`;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const slides = [...figure.querySelectorAll(".hero-slide")];
 const ease = (fraction) => fraction * fraction * (3 - 2 * fraction);
@@ -267,7 +298,7 @@ function showSlide(index) {
 function scheduleSlide() {
   clearTimeout(timeout);
   const browsingSlides = selectors.includes(document.activeElement);
-  const playing = !paused && !reducedMotion.matches && inView && !document.hidden && !cameraButton.disabled;
+  const playing = !paused && !reducedMotion.matches && inView && !document.hidden && !cameraButton?.disabled;
   figure.toggleAttribute("data-paused", !playing);
   flyovers.forEach((flyover, index) => flyover?.sync(playing && currentSlide === index));
   if (!playing || browsingSlides) return;
@@ -301,7 +332,7 @@ figure.addEventListener("focusin", scheduleSlide);
 figure.addEventListener("focusout", () => queueMicrotask(scheduleSlide));
 document.addEventListener("visibilitychange", scheduleSlide);
 reducedMotion.addEventListener("change", updateMotionControls);
-new MutationObserver(scheduleSlide).observe(cameraButton, { attributes: true, attributeFilter: ["disabled"] });
+if (cameraButton) new MutationObserver(scheduleSlide).observe(cameraButton, { attributes: true, attributeFilter: ["disabled"] });
 
 function updateMotionControls() {
   toggle.hidden = reducedMotion.matches;

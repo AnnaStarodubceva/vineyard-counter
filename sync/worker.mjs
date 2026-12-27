@@ -1,6 +1,6 @@
 const appOrigin = "https://annastarodubceva.github.io/vineyard-counter/";
 const staticAssets = new Set([
-  "index.html", "styles.css", "app.mjs", "measurements.mjs", "tracking.mjs", "vision.mjs",
+  "demo.mp4", "index.html", "styles.css", "app.mjs", "measurements.mjs", "tracking.mjs", "vision.mjs",
   "yolo.mjs", "image-input.mjs", "field-route.mjs", "manifest.webmanifest", "sw.js",
   "vinea-192.png", "vinea-512.png", "vinea-parcels.webp", "vineyard-trace.mjs",
   "vinea-parcels-mobile.webp", "vinea-trunks.webp", "vinea-lane.webp", "shared-report.mjs",

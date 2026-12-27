@@ -725,7 +725,7 @@ get("close-video").addEventListener("click", () => {
   }
   stopMedia();
   message("media-note");
-  if (completed) get("field-report").scrollIntoView({ block: "nearest" });
+  if (completed) get("count-note").scrollIntoView({ block: "nearest" });
 });
 video.addEventListener("loadedmetadata", () => {
   if (video.videoWidth && video.videoHeight) {

@@ -3,70 +3,13 @@ import qrcode from "./qrcode.mjs";
 const get = (id) => document.getElementById(id);
 
 export function initDemo() {
-  const dialog = get("demo-run");
-  const image = dialog.querySelector("img");
-  const mark = get("demo-mark");
-  const count = get("demo-total");
-  const result = get("demo-result");
-  const note = get("demo-note");
-  const trunks = [{ x: .415, y: .66, width: .093, height: .40 }, { x: .744, y: .91, width: .15, height: .66 }];
-  let frame;
-
-  function finish() {
-    mark.hidden = true;
-    count.value = "2 куста";
-    result.hidden = false;
-    note.textContent = "Пример замера появился в отчёте демо.";
-  }
-
-  function play() {
-    cancelAnimationFrame(frame);
-    count.value = "0 кустов";
-    result.hidden = true;
-    note.textContent = "Рамка следует за кустом до линии подсчёта.";
-    image.style.left = "0";
-    image.style.top = "0";
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      finish();
-      return;
-    }
-    let start;
-    const draw = (now) => {
-      start ??= now;
-      const time = (now - start) / 1000;
-      if (time >= 5.8) {
-        finish();
-        return;
-      }
-      const offset = .09 + time * .195;
-      const depth = .86 + Math.min(.63, time * .12);
-      const coordinates = trunks.map((trunk) => ({ ...trunk, projected: trunk.x * 2.1 - offset }));
-      const bushes = coordinates.filter(({ projected }) => projected <= .5).length;
-      const caption = ["0 кустов", "1 куст", "2 куста"][bushes];
-      if (count.value !== caption) {
-        count.value = caption;
-        note.textContent = "Штамб пересёк линию, счётчик прибавил один куст.";
-      }
-      const focus = coordinates.reduce((a, b) => Math.abs(a.projected - .49) < Math.abs(b.projected - .49) ? a : b);
-      mark.hidden = focus.projected < .12 || focus.projected > .93;
-      mark.classList.toggle("counted", focus.projected <= .5 && focus.projected >= .37);
-      mark.style.left = `${(focus.projected - focus.width / 2) * 100}%`;
-      mark.style.top = `${(focus.y * 2.52 - depth - focus.height) * 100}%`;
-      mark.style.width = `${focus.width * 100}%`;
-      mark.style.height = `${focus.height * 100}%`;
-      image.style.left = `${-offset * 100}%`;
-      image.style.top = `${-depth * 100}%`;
-      frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-  }
-
+  const video = get("demo-video");
   get("play-demo").addEventListener("click", () => {
-    dialog.showModal();
-    play();
+    get("demo-run").scrollIntoView({ block: "center" });
+    if (video.ended) video.currentTime = 0;
+    video.play().catch(() => video.focus());
   });
-  get("restart-demo").addEventListener("click", play);
-  dialog.addEventListener("close", () => cancelAnimationFrame(frame));
+  get("camera")?.addEventListener("click", () => video.pause());
 }
 
 function paintInvite(canvas, url) {

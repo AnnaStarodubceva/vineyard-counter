@@ -414,12 +414,9 @@ dialog label:not([hidden]) { display: grid; gap: .4rem; margin-top: .9rem; }
 dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background: white; }
 #row-dialog details { margin-top: 1rem; }
 #invite-qr { display: block; width: min(100%, 15.75rem); height: auto; margin: .85rem auto; }
-.demo-frame { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 1.8; margin-top: .9rem; background: var(--plum); border-radius: .55rem; }
-.demo-frame img { display: block; position: absolute; top: -86%; left: -9%; width: 210%; max-width: none; height: 252%; object-fit: fill; }
-.demo-line { position: absolute; top: 15%; bottom: 8%; left: 50%; border-left: 2px dashed #fff5ce; }
-#demo-mark { position: absolute; top: 30%; width: 12%; height: 58%; color: #21131d; background: #e8c47824; border: 2px solid #f7d884; border-radius: .4rem; }
-#demo-mark.counted::after { content: "+1"; background: var(--gold); padding: .16rem .4rem; font-weight: 800; border-radius: .25rem; }
-.demo-score, .demo-result { display: flex; justify-content: space-between; gap: .65rem; margin-top: .7rem; padding: .55rem .75rem; border-radius: .4rem; background: #f0e4cb; font-weight: 750; }
+#demo-video { display: block; width: min(100%, 28rem); margin-inline: auto; aspect-ratio: 1; border-radius: .8rem; background: var(--plum); }
+.demo-caption { margin-block: .7rem 1rem; color: var(--muted); font-size: .92rem; }
+.report .section-header { margin-top: .75rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   button { transition: background-color .18s ease, border-color .18s ease; }
@@ -538,10 +535,13 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
 .site #login-open { margin-left: auto; }
 .site #register-open, .site #account-open { border: 1px solid #c8a878; border-radius: .5rem; padding: .68rem 1.15rem; color: var(--gold); }
 .site #register-open:hover, .site #account-open:hover { background: #48263c; }
-.welcome {
-  color: var(--cream);
-  background: linear-gradient(90deg, #240d20f5, #290e22bb 37%, #240d2014 83%),
-    linear-gradient(0deg, #270d1f55, transparent 40%), url("/vinea-lane.webp") center 53% / cover;
+.welcome { position: relative; isolation: isolate; color: var(--cream); background: var(--plum); }
+.welcome .hero-visual { z-index: 0; }
+.welcome-inner { position: relative; pointer-events: none; }
+.welcome-actions > * { pointer-events: auto; }
+.welcome .hero-slide::after {
+  background: linear-gradient(90deg, #240d20f5, #290e22bd 37%, #240d2014 83%),
+    linear-gradient(0deg, #270d1f99, transparent 40%);
 }
 .welcome-inner, .overview, .profile-page {
   max-width: 82rem;
@@ -570,7 +570,6 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
 .welcome-actions a { background: #28142480; border: 1px solid #f4d9a6a8; }
 .welcome-actions a:hover { background: var(--plum); }
 .overview { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6%; padding-block: clamp(2.5rem, 6vw, 6rem); }
-.overview img { width: 100%; height: auto; aspect-ratio: 1.63; object-fit: cover; border-radius: .8rem; }
 .overview h2 { font-size: clamp(2.2rem, 3.6vw, 3.6rem); }
 .overview p, .auth-content p, .profile-page p { margin-block: 1rem; color: var(--muted); }
 .site main a:not(.field-link) { text-underline-offset: .25rem; font-weight: 700; }
@@ -597,14 +596,16 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   .site .top-bar a[href="/"]:not(.brand) { display: none; }
   .site #login-open, .site #account-open { margin-left: 0; }
   .site #register-open, .site #account-open { padding: .6rem .75rem; }
-  .welcome { background-image: linear-gradient(0deg,#230e20fa 0%,#230e20aa 66%,#230e2020),url("/vinea-parcels-mobile.webp"); }
-  .welcome-inner { align-content: end; min-height: clamp(24rem, 72svh, 34rem); padding-block: 3rem 1.65rem; }
+  .welcome .hero-slide::after { background: linear-gradient(0deg,#230e20ee 0%,#230e20a3 65%,#230e2020); }
+  .welcome figcaption { display: none; }
+  .welcome .slideshow-controls { bottom: .15rem; }
+  .welcome-inner { align-content: end; min-height: clamp(24rem, 72svh, 34rem); padding-block: 2rem 3.4rem; }
   .welcome h1 { font-size: clamp(3.7rem,12vw,5rem); }
   .welcome em { max-width: 12em; }
   .welcome-actions { gap: .5rem; }
   .welcome-actions > * { padding-inline: .55rem; font-size: .87rem; flex: 1; }
   .overview, .auth-page, #profile-content { grid-template-columns: 1fr; gap: 1.5rem; }
-  .overview img { order: 1; }
+  .overview #demo-video { max-width: 23rem; }
   .auth-page { min-height: 0; }
   .auth-photo { display: none; }
 }

@@ -19,6 +19,7 @@ if (url.pathname === "/" || url.pathname === "/index.html") {
     ["#route-setup", "#field-camera", "#field-report"].includes(url.hash)) {
     location.replace("/field" + url.search + url.hash);
   }
+  await import("./vineyard-trace.mjs");
   const { initDemo } = await import("./route-workspace.mjs");
   initDemo();
 }

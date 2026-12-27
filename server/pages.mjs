@@ -8,6 +8,7 @@ const titles = {
 function home() {
   return `<main>
     <section class="welcome">
+      <div class="hero-visual" aria-label="Как работает VineaVision" role="group"></div>
       <div class="welcome-inner">
         <h1>Учёт <em>виноградных кустов</em></h1>
         <p>VineaVision распознаёт кусты через камеру телефона во время проезда и собирает результаты по каждому ряду.</p>
@@ -17,28 +18,16 @@ function home() {
         </div>
       </div>
     </section>
-    <section class="overview">
-      <img src="/vinea-trunks.webp" alt="Основания виноградных кустов в ряду" loading="lazy" width="1360" height="907">
+    <section class="overview" id="demo-run">
+      <video id="demo-video" controls playsinline muted preload="auto" aria-label="Учебный проезд. Один штамб пересекает линию подсчёта." src="demo.mp4"></video>
       <div>
-        <h2>Два ряда за один проезд</h2>
-        <p>Закрепите телефоны по обе стороны машины. Каждая камера следит за ближайшим рядом. Когда основание куста пересекает линию в кадре, счётчик увеличивается.</p>
-        <p>Соедините телефоны по QR-коду для общего отчёта. Без сети замеры сохраняются на устройстве и синхронизируются после подключения.</p>
-        <a href="/field#field-report">Открыть отчёт по рядам</a>
+        <h2>Демо-проезд</h2>
+        <p class="demo-caption">Учебное видео · 5 секунд</p>
+        <p>Рамка следует за основанием куста. Когда штамб пересекает золотую линию, счётчик увеличивается на один.</p>
+        <p>В поле каждый телефон следит за своим рядом. За один проезд машина охватывает сразу два ряда.</p>
       </div>
     </section>
-  </main>
-  <dialog id="demo-run" aria-labelledby="demo-title">
-    <h2 id="demo-title">Демо-проезд</h2>
-    <p>Учебный пример на двух кустах. Камера не требуется.</p>
-    <div class="demo-frame" aria-hidden="true">
-      <img src="/vinea-trunks.webp" alt="" width="1360" height="907">
-      <span class="demo-line"></span><span id="demo-mark" hidden></span>
-    </div>
-    <div class="demo-score"><span>Ряд 1</span><output id="demo-total" aria-live="polite">0 кустов</output></div>
-    <p class="notice" id="demo-note" role="status"></p>
-    <div class="demo-result" id="demo-result" hidden>Отчёт по демо · ряд 1 · 2 куста</div>
-    <form class="actions" method="dialog"><button type="button" id="restart-demo">Повторить</button><button>Закрыть</button></form>
-  </dialog>`;
+  </main>`;
 }
 
 function auth(register) {
@@ -104,6 +93,7 @@ export function renderPage(path) {
   <link rel="manifest" href="/manifest.webmanifest?v=2">
   <link rel="icon" href="/vinea-192.png">
   <link rel="apple-touch-icon" href="/vinea-512.png?v=2">
+  ${path === "/" ? '<link rel="preload" as="image" href="/vinea-parcels.webp" media="(min-width: 45.01rem)"><link rel="preload" as="image" href="/vinea-parcels-mobile.webp" media="(max-width: 45rem)">' : ""}
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/pages.mjs"></script>
 </head>

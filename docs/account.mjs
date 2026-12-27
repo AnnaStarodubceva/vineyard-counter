@@ -158,7 +158,7 @@ async function showReports(profile) {
   for (const route of [...routes.values()].sort((a, b) => b.latest - a.latest)) {
     const item = document.createElement("li");
     const link = document.createElement("a");
-    link.href = "/field?route=" + encodeURIComponent(route.code) + "#field-report";
+    link.href = "/field?route=" + encodeURIComponent(route.code) + "#field-camera";
     link.textContent = route.name || route.code;
     const detail = document.createElement("small");
     detail.textContent = "Рядов: " + route.rows + " · " + new Date(route.latest).toLocaleDateString("ru-RU");

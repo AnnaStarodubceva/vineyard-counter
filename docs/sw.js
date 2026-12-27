@@ -1,7 +1,7 @@
 const prefix = `vineyard:${self.registration.scope}:`;
-const version = `${prefix}v36`;
+const version = `${prefix}v38`;
 const shell = [
-  "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
+  "./demo.mp4", "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
   "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest?v=2", "./vinea-192.png", "./vinea-512.png?v=2", "./vinea-parcels.webp",
   "./vineyard-trace.mjs", "./shared-report.mjs", "./vinea-parcels-mobile.webp", "./vinea-trunks.webp", "./vinea-lane.webp",
   "./route-workspace.mjs", "./qrcode.mjs",
@@ -28,6 +28,10 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET" || !request.url.startsWith(self.registration.scope)) return;
   if (new URL(request.url).pathname.startsWith("/api/")) return;
+  if (new URL(request.url).pathname === new URL("./demo.mp4", self.registration.scope).pathname && request.headers.has("range")) {
+    event.respondWith(videoRange(request));
+    return;
+  }
   if (request.mode === "navigate") {
     const url = new URL(request.url);
     const page = url.pathname === new URL(self.registration.scope).pathname ? "./index.html" : url.pathname;
@@ -36,3 +40,23 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(caches.open(version).then((cache) => cache.match(request)).then((asset) => asset || fetch(request)));
 });
+
+async function videoRange(request) {
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get("range"));
+  const cached = await (await caches.open(version)).match("./demo.mp4");
+  if (!range || !cached) return fetch(request);
+  const video = await cached.blob();
+  const start = Number(range[1]);
+  const end = Math.min(Number(range[2] || video.size - 1), video.size - 1);
+  if (start > end) return new Response(null, {
+    status: 416, headers: { "Content-Range": "bytes */" + video.size },
+  });
+  return new Response(video.slice(start, end + 1, "video/mp4"), {
+    status: 206,
+    headers: {
+      "Content-Type": "video/mp4", "Accept-Ranges": "bytes",
+      "Content-Length": String(end - start + 1),
+      "Content-Range": "bytes " + start + "-" + end + "/" + video.size,
+    },
+  });
+}

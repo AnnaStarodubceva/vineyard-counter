@@ -9,6 +9,7 @@ import { renderPage } from "./server/pages.mjs";
 const assets = new Map([
   ["index.html", "text/html; charset=utf-8"],
   ["styles.css", "text/css; charset=utf-8"],
+  ["demo.mp4", "video/mp4"],
   ["pages.mjs", "text/javascript; charset=utf-8"],
   ["account.mjs", "text/javascript; charset=utf-8"],
   ["app.mjs", "text/javascript; charset=utf-8"],
@@ -84,6 +85,24 @@ createServer(async (request, response) => {
   }
   try {
     const content = await readFile(new URL(`./docs/${filename}`, import.meta.url));
+    if (filename === "demo.mp4") {
+      response.setHeader("Accept-Ranges", "bytes");
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+      if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(Number(range[2] || content.length - 1), content.length - 1);
+        if (start > end) {
+          response.writeHead(416, { "Content-Range": "bytes */" + content.length }).end();
+          return;
+        }
+        response.writeHead(206, {
+          "Content-Type": "video/mp4", "Content-Length": end - start + 1,
+          "Content-Range": "bytes " + start + "-" + end + "/" + content.length,
+        });
+        response.end(content.subarray(start, end + 1));
+        return;
+      }
+    }
     response.writeHead(200, { "Content-Type": assets.get(filename), "Cache-Control": "no-cache" });
     response.end(filename === "index.html"
       ? content.toString().replace('<html lang="ru">', '<html lang="ru" data-accounts>')
