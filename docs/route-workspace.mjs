@@ -87,7 +87,7 @@ function paintInvite(canvas, url) {
   }
 }
 
-export function setupPairing({ config, readLocal, writeLocal, chooseRoute, nameFor, side, message, render }) {
+export function setupPairing({ profile, config, readLocal, writeLocal, chooseRoute, nameFor, side, message, render }) {
   let device = readLocal("team-device");
   if (!device) {
     device = crypto.randomUUID();
@@ -106,7 +106,7 @@ export function setupPairing({ config, readLocal, writeLocal, chooseRoute, nameF
       method: "POST",
       credentials: "same-origin",
       redirect: "error",
-      headers: { "Content-Type": "application/json" },
+      headers: { "X-Vinea-Profile": profile, "Content-Type": "application/json" },
       body: JSON.stringify({ action, device, ...payload }),
       signal: AbortSignal.timeout(12000),
     });

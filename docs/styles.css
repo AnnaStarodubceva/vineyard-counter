@@ -472,3 +472,53 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   .camera.is-live .current-count::after { align-self: center; }
   #tally { font-size: clamp(2.45rem, 11vw, 3.8rem); }
 }
+
+.header-actions { display: flex; align-items: center; gap: .45rem; }
+#account-open {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  padding: 0;
+  border-radius: 50%;
+  color: #f4d9a6;
+  border-color: #9d7f76;
+  background: transparent;
+}
+#account-open span {
+  width: 1.12rem;
+  height: .56rem;
+  border: 1.6px solid currentColor;
+  border-radius: .7rem .7rem .16rem .16rem;
+  position: relative;
+  margin-top: .75rem;
+}
+#account-open span::before {
+  content: "";
+  position: absolute;
+  width: .55rem;
+  height: .55rem;
+  left: 50%;
+  bottom: .59rem;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1.6px solid currentColor;
+}
+#account-dialog { width: min(28rem, 94vw); padding: clamp(1rem,4vw,2rem); overflow-wrap: anywhere; }
+#account-dialog h2 { font-size: clamp(1.7rem, 7vw, 2.4rem); }
+#account-dialog form:not(.section-header) { display: grid; gap: .85rem; margin-top: 1rem; }
+#account-dialog input { font-size: 1rem; }
+#account-message { color: #782340; }
+#admin-users { list-style: none; padding: 0; }
+#admin-users li { display: grid; gap: .48rem; border-top: 1px solid var(--line); padding: 1rem 0; }
+#admin-users small { font-size: .875rem; }
+#account-logout { margin-top: 1rem; }
+@media (max-width: 24rem) {
+  .top-bar { gap: .25rem; }
+  .header-actions { gap: .3rem; }
+  .header-actions #install-setup { padding-inline: .5rem; }
+  .top-bar .brand { font-size: 1.45rem; }
+}
+@media (display-mode: standalone) {
+  #install-setup { display: none; }
+}

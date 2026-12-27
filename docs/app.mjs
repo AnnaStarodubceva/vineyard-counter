@@ -5,6 +5,9 @@ import { detectFrame, loadDetector } from "./vision.mjs";
 import { createSharedReport, mergeSharedMeasurements, sharedReportUrl } from "./shared-report.mjs";
 import { initDemo, setupPairing } from "./route-workspace.mjs";
 
+const standalone = document.documentElement.hasAttribute("data-accounts");
+const account = standalone ? await (await import("./account.mjs")).startAccount() : null;
+const legacyServer = location.origin === new URL(sharedReportUrl).origin;
 const get = (id) => document.getElementById(id);
 const route = get("route");
 const side = get("side");
@@ -17,7 +20,7 @@ const inputCanvas = document.createElement("canvas");
 const videoPicker = get("video-file");
 const measurePicker = get("measure-file");
 const limits = [get("top"), get("bottom"), get("line")];
-const storagePrefix = "vineyard-prototype-1:";
+const storagePrefix = account ? "vinea:" + account.id + ":" : "vineyard-prototype-1:";
 const volatile = new Map();
 const drafts = new Map();
 const draftMethods = new Map();
@@ -152,6 +155,7 @@ function render() {
   const count = selected ? countFor(c) : 0;
   const field = analysis?.mode === "field";
   const locked = routeLocked();
+  get("account-open").disabled = locked;
   const membership = c && pairing?.membership(c.code);
   for (const control of [route, side, pass, lower]) control.disabled = field || cameraPending;
   side.disabled ||= membership?.role === "operator";
@@ -1045,8 +1049,8 @@ if (validRoute(linkedRoute) && location.origin === new URL(sharedReportUrl).orig
 get("mounting").open = !side.value;
 loadGuide();
 initDemo();
-if (location.origin === new URL(sharedReportUrl).origin) {
-  pairing = setupPairing({ config, readLocal, writeLocal, chooseRoute, nameFor: routeName, side, message, render });
+if (account || legacyServer) {
+  pairing = setupPairing({ profile: account?.id, config, readLocal, writeLocal, chooseRoute, nameFor: routeName, side, message, render });
   const initial = config();
   const member = initial && pairing.membership(initial.code);
   if (member?.role === "operator") {
@@ -1056,6 +1060,7 @@ if (location.origin === new URL(sharedReportUrl).origin) {
   }
   sharedReport = createSharedReport({
     device: pairing.device,
+    profile: account?.id,
     membership: pairing.membership,
     readQueue: () => readLocal("sync-outbox") ?? {},
     writeQueue: (queue) => writeLocal("sync-outbox", queue),
@@ -1075,14 +1080,14 @@ if (location.origin === new URL(sharedReportUrl).origin) {
   message("shared-report-status", "Подключаем общий отчёт…");
   sharedReport.selectRoute(config());
   pairing.join();
-} else {
+} else if (!standalone) {
   const link = get("shared-report-link");
   link.href = sharedReportUrl;
   link.hidden = false;
 }
 render();
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js").catch(() => {
+  navigator.serviceWorker.register(standalone ? "./sw.js?accounts" : "./sw.js").catch(() => {
     message("media-note", "Автономный режим пока недоступен. Проверьте подключение и перезагрузите страницу.");
   });
 }

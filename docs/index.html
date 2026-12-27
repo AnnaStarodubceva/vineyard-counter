@@ -24,7 +24,10 @@
         <a href="#field-camera">Камера</a>
         <a href="#field-report">Отчёт</a>
       </nav>
-      <button type="button" id="install-setup">Установить</button>
+      <div class="header-actions">
+        <button type="button" id="account-open" hidden aria-label="Личный кабинет" title="Личный кабинет"><span aria-hidden="true"></span></button>
+        <button type="button" id="install-setup">Установить</button>
+      </div>
     </div>
   </header>
   <dialog id="install-help" aria-labelledby="install-title">
@@ -35,6 +38,33 @@
       <button type="button" class="primary" id="install" hidden>Установить сейчас</button>
       <button type="submit">Закрыть</button>
     </form>
+  </dialog>
+  <dialog id="account-dialog" aria-labelledby="account-title">
+    <form method="dialog" class="section-header">
+      <h2 id="account-title">Личный кабинет</h2>
+      <button aria-label="Закрыть">×</button>
+    </form>
+    <p id="account-info">Войдите, чтобы объединить замеры с двух телефонов. Гостевые отчёты хранятся отдельно на устройстве.</p>
+    <form id="auth-form" method="post">
+      <label id="register-name" hidden>Имя в отчётах<input name="name" autocomplete="name" maxlength="60"></label>
+      <label>Электронная почта<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+      <label>Пароль<input name="password" type="password" minlength="12" maxlength="256" autocomplete="current-password" placeholder="От 12 символов" required></label>
+      <button class="primary" id="auth-submit">Войти</button>
+      <button type="button" id="auth-mode">Создать аккаунт</button>
+    </form>
+    <form id="account-form" method="post" hidden>
+      <label>Имя в отчётах<input id="account-name" autocomplete="name" maxlength="60" required></label>
+      <button class="primary">Сохранить имя</button>
+    </form>
+    <p id="account-message" role="status"></p>
+    <details id="admin-panel" hidden>
+      <summary>Управление пользователями</summary>
+      <p id="admin-message" role="status"></p>
+      <ul id="admin-users"></ul>
+      <button id="admin-back" hidden>Назад</button>
+      <button id="admin-next" hidden>Далее</button>
+    </details>
+    <button id="account-logout" hidden>Выйти</button>
   </dialog>
   <main>
     <section class="hero setup" id="route-setup" aria-labelledby="setup-title">

@@ -1,9 +1,13 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 
+import { connect } from "./server/database.mjs";
+import { api } from "./server/api.mjs";
+
 const assets = new Map([
   ["index.html", "text/html; charset=utf-8"],
   ["styles.css", "text/css; charset=utf-8"],
+  ["account.mjs", "text/javascript; charset=utf-8"],
   ["app.mjs", "text/javascript; charset=utf-8"],
   ["measurements.mjs", "text/javascript; charset=utf-8"],
   ["tracking.mjs", "text/javascript; charset=utf-8"],
@@ -41,11 +45,29 @@ const assets = new Map([
   ["inference/ort/ThirdPartyNotices.txt", "text/plain; charset=utf-8"],
 ]);
 
-const port = Number(process.argv[2] ?? 8080);
+const port = Number(process.argv[2] ?? process.env.PORT ?? 8080);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Port must be between 1 and 65535.");
 
+const db = connect();
+const origin = process.env.VINEA_ORIGIN || "http://localhost:" + port;
+if (process.env.VINEA_ORIGIN && (!origin.startsWith("https://") || new URL(origin).origin !== origin)) {
+  throw Error("Set VINEA_ORIGIN to the HTTPS origin without a trailing slash.");
+}
 createServer(async (request, response) => {
-  const path = new URL(request.url, "http://localhost").pathname;
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("Referrer-Policy", "no-referrer");
+  response.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  const path = request.url.split("?")[0];
+  if (path.startsWith("/api/")) {
+    try {
+      await api(db, request, response, origin, path);
+    } catch (error) {
+      console.error("API request failed", error.code ?? error.name);
+      if (!response.headersSent) response.writeHead(500);
+      response.end();
+    }
+    return;
+  }
   const filename = path === "/" ? "index.html" : path.slice(1);
   if (!assets.has(filename)) {
     response.writeHead(404).end();
@@ -54,8 +76,10 @@ createServer(async (request, response) => {
   try {
     const content = await readFile(new URL(`./docs/${filename}`, import.meta.url));
     response.writeHead(200, { "Content-Type": assets.get(filename), "Cache-Control": "no-cache" });
-    response.end(content);
+    response.end(filename === "index.html"
+      ? content.toString().replace('<html lang="ru">', '<html lang="ru" data-accounts>')
+      : content);
   } catch {
     response.writeHead(500).end();
   }
-}).listen(port, "127.0.0.1", () => console.log(`http://localhost:${port}`));
+}).listen(port, "127.0.0.1", () => console.log(origin));

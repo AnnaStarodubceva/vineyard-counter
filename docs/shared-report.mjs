@@ -26,7 +26,7 @@ export function mergeSharedMeasurements(local, remote) {
   return changed;
 }
 
-export function createSharedReport({ readQueue, writeQueue, receive, setStatus, device, membership = () => null }) {
+export function createSharedReport({ readQueue, writeQueue, receive, setStatus, device, profile, membership = () => null }) {
   let activeRoute;
   let running = false;
   let timer;
@@ -94,7 +94,7 @@ export function createSharedReport({ readQueue, writeQueue, receive, setStatus, 
       const response = await fetch("/api/route-sync", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: { "X-Vinea-Profile": profile, "Content-Type": "application/json" },
         body: JSON.stringify({ code, device, member: team?.role === "operator", measurements: allowed }),
         signal: controller.signal,
         redirect: "error",
