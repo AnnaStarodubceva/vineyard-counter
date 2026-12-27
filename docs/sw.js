@@ -1,5 +1,5 @@
 const prefix = `vineyard:${self.registration.scope}:`;
-const version = `${prefix}v38`;
+const version = `${prefix}v39`;
 const shell = [
   "./demo.mp4", "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
   "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest?v=2", "./vinea-192.png", "./vinea-512.png?v=2", "./vinea-parcels.webp",

@@ -414,7 +414,7 @@ dialog label:not([hidden]) { display: grid; gap: .4rem; margin-top: .9rem; }
 dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background: white; }
 #row-dialog details { margin-top: 1rem; }
 #invite-qr { display: block; width: min(100%, 15.75rem); height: auto; margin: .85rem auto; }
-#demo-video { display: block; width: min(100%, 28rem); margin-inline: auto; aspect-ratio: 1; border-radius: .8rem; background: var(--plum); }
+#demo-video { display: block; width: 100%; margin-inline: auto; aspect-ratio: 4 / 3; border-radius: .8rem; background: var(--plum); }
 .demo-caption { margin-block: .7rem 1rem; color: var(--muted); font-size: .92rem; }
 .report .section-header { margin-top: .75rem; }
 
@@ -538,12 +538,11 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
 .welcome { position: relative; isolation: isolate; color: var(--cream); background: var(--plum); }
 .welcome .hero-visual { z-index: 0; }
 .welcome-inner { position: relative; pointer-events: none; }
-.welcome-actions > * { pointer-events: auto; }
 .welcome .hero-slide::after {
   background: linear-gradient(90deg, #240d20f5, #290e22bd 37%, #240d2014 83%),
     linear-gradient(0deg, #270d1f99, transparent 40%);
 }
-.welcome-inner, .overview, .profile-page {
+.welcome-inner, .overview, .technology, .profile-page {
   max-width: 82rem;
   padding-inline: var(--gutter);
   margin-inline: auto;
@@ -552,8 +551,7 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
 .welcome h1 { font: 400 clamp(4rem, 7.6vw, 7rem)/1.07 Prata, var(--serif); letter-spacing: -.06em; }
 .welcome em { display: block; color: #f7deb0; font: italic 600 .68em/1.04 var(--serif); letter-spacing: -.03em; }
 .welcome p { max-width: 32rem; margin-top: 1.4rem; font-size: clamp(1rem, 1.25vw, 1.15rem); line-height: 1.7; }
-.welcome-actions { display: flex; gap: .8rem; margin-top: 2rem; }
-.welcome-actions > *, .field-link {
+.field-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -564,11 +562,10 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   font-size: 1rem;
   text-decoration: none;
 }
-.welcome-actions #play-demo { background: var(--gold); color: var(--plum); gap: .7rem; }
-.welcome-actions #play-demo:hover { background: #ffe2a7; }
-.welcome-actions #play-demo span { border: solid transparent; border-width: .42rem 0 .42rem .7rem; border-left-color: currentColor; }
-.welcome-actions a { background: #28142480; border: 1px solid #f4d9a6a8; }
-.welcome-actions a:hover { background: var(--plum); }
+.technology { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding-bottom: 4rem; }
+.technology > div { border-top: 1px solid #d3b78d; padding-top: 2rem; }
+.technology h2 { font-size: clamp(2rem, 3vw, 2.8rem); }
+.technology p { margin-top: 1rem; line-height: 1.7; color: var(--muted); }
 .overview { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6%; padding-block: clamp(2.5rem, 6vw, 6rem); }
 .overview h2 { font-size: clamp(2.2rem, 3.6vw, 3.6rem); }
 .overview p, .auth-content p, .profile-page p { margin-block: 1rem; color: var(--muted); }
@@ -602,10 +599,8 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   .welcome-inner { align-content: end; min-height: clamp(24rem, 72svh, 34rem); padding-block: 2rem 3.4rem; }
   .welcome h1 { font-size: clamp(3.7rem,12vw,5rem); }
   .welcome em { max-width: 12em; }
-  .welcome-actions { gap: .5rem; }
-  .welcome-actions > * { padding-inline: .55rem; font-size: .87rem; flex: 1; }
-  .overview, .auth-page, #profile-content { grid-template-columns: 1fr; gap: 1.5rem; }
-  .overview #demo-video { max-width: 23rem; }
+  .overview, .technology, .auth-page, #profile-content { grid-template-columns: 1fr; gap: 1.5rem; }
+  .overview #demo-video { max-width: 35rem; }
   .auth-page { min-height: 0; }
   .auth-photo { display: none; }
 }
@@ -614,7 +609,6 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   .site .top-bar #login-open { margin-right: auto; }
   .site .top-bar #register-open, .site .top-bar #account-open { text-align: center; flex: 1; }
   .site .top-bar { gap: .3rem .8rem; }
-  .welcome-actions { margin-top: 1.35rem; }
   .welcome p { margin-top: 1.1rem; line-height: 1.52; }
   .welcome em { font-size: .63em; }
 }

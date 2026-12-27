@@ -20,8 +20,6 @@ if (url.pathname === "/" || url.pathname === "/index.html") {
     location.replace("/field" + url.search + url.hash);
   }
   await import("./vineyard-trace.mjs");
-  const { initDemo } = await import("./route-workspace.mjs");
-  initDemo();
 }
 
 const session = await startAccount();
