@@ -1040,7 +1040,7 @@ if (["left", "right"].includes(phone)) {
   history.replaceState(null, "", url);
 }
 const linkedRoute = url.searchParams.get("route");
-if (validRoute(linkedRoute) && location.origin === new URL(sharedReportUrl).origin) {
+if (validRoute(linkedRoute) && (standalone || legacyServer)) {
   route.value = linkedRoute;
   pass.value = "1";
   lower.value = "left";

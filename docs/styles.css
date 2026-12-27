@@ -474,7 +474,7 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
 }
 
 .header-actions { display: flex; align-items: center; gap: .45rem; }
-#account-open {
+.header-actions #account-open {
   display: grid;
   place-items: center;
   width: 2.8rem;
@@ -485,7 +485,7 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   border-color: #9d7f76;
   background: transparent;
 }
-#account-open span {
+.header-actions #account-open span {
   width: 1.12rem;
   height: .56rem;
   border: 1.6px solid currentColor;
@@ -493,7 +493,7 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   position: relative;
   margin-top: .75rem;
 }
-#account-open span::before {
+.header-actions #account-open span::before {
   content: "";
   position: absolute;
   width: .55rem;
@@ -504,10 +504,6 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   border-radius: 50%;
   border: 1.6px solid currentColor;
 }
-#account-dialog { width: min(28rem, 94vw); padding: clamp(1rem,4vw,2rem); overflow-wrap: anywhere; }
-#account-dialog h2 { font-size: clamp(1.7rem, 7vw, 2.4rem); }
-#account-dialog form:not(.section-header) { display: grid; gap: .85rem; margin-top: 1rem; }
-#account-dialog input { font-size: 1rem; }
 #account-message { color: #782340; }
 #admin-users { list-style: none; padding: 0; }
 #admin-users li { display: grid; gap: .48rem; border-top: 1px solid var(--line); padding: 1rem 0; }
@@ -531,4 +527,93 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   #guest-actions { order: 1; width: 100%; }
   #guest-actions button { flex: 1; }
   #login-open { border-color: #a28b92; }
+}
+
+/* Public pages and personal workspace */
+.site .top-bar { gap: clamp(.8rem, 2.7vw, 3rem); min-height: 5.25rem; }
+.site .top-bar a { text-decoration: none; font-size: .95rem; font-weight: 650; }
+.site .top-bar .brand { align-items: center; margin-right: auto; font-size: 2.2rem; letter-spacing: -.04em; gap: .45rem; }
+.site .brand img { border-radius: .6rem; }
+.site .top-bar [aria-current], .site .top-bar a:hover { color: var(--gold); }
+.site #login-open { margin-left: auto; }
+.site #register-open, .site #account-open { border: 1px solid #c8a878; border-radius: .5rem; padding: .68rem 1.15rem; color: var(--gold); }
+.site #register-open:hover, .site #account-open:hover { background: #48263c; }
+.welcome {
+  color: var(--cream);
+  background: linear-gradient(90deg, #240d20f5, #290e22bb 37%, #240d2014 83%),
+    linear-gradient(0deg, #270d1f55, transparent 40%), url("/vinea-lane.webp") center 53% / cover;
+}
+.welcome-inner, .overview, .profile-page {
+  max-width: 82rem;
+  padding-inline: var(--gutter);
+  margin-inline: auto;
+}
+.welcome-inner { min-height: clamp(33rem, 69svh, 52rem); display: grid; align-content: center; padding-block: 4rem; }
+.welcome h1 { font: 400 clamp(4rem, 7.6vw, 7rem)/1.07 Prata, var(--serif); letter-spacing: -.06em; }
+.welcome em { display: block; color: #f7deb0; font: italic 600 .68em/1.04 var(--serif); letter-spacing: -.03em; }
+.welcome p { max-width: 32rem; margin-top: 1.4rem; font-size: clamp(1rem, 1.25vw, 1.15rem); line-height: 1.7; }
+.welcome-actions { display: flex; gap: .8rem; margin-top: 2rem; }
+.welcome-actions > *, .field-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.35rem;
+  padding-inline: 1.5rem;
+  border-radius: .55rem;
+  font-weight: 750;
+  font-size: 1rem;
+  text-decoration: none;
+}
+.welcome-actions #play-demo { background: var(--gold); color: var(--plum); gap: .7rem; }
+.welcome-actions #play-demo:hover { background: #ffe2a7; }
+.welcome-actions #play-demo span { border: solid transparent; border-width: .42rem 0 .42rem .7rem; border-left-color: currentColor; }
+.welcome-actions a { background: #28142480; border: 1px solid #f4d9a6a8; }
+.welcome-actions a:hover { background: var(--plum); }
+.overview { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6%; padding-block: clamp(2.5rem, 6vw, 6rem); }
+.overview img { width: 100%; height: auto; aspect-ratio: 1.63; object-fit: cover; border-radius: .8rem; }
+.overview h2 { font-size: clamp(2.2rem, 3.6vw, 3.6rem); }
+.overview p, .auth-content p, .profile-page p { margin-block: 1rem; color: var(--muted); }
+.site main a:not(.field-link) { text-underline-offset: .25rem; font-weight: 700; }
+.auth-page { min-height: calc(100svh - 5.25rem); display: grid; grid-template-columns: 1fr 1fr; background: var(--cream); }
+.auth-photo { background: linear-gradient(0deg,#34102744,transparent),url("/vinea-parcels.webp") center / cover; }
+.auth-content { width: min(26rem, 90%); margin: auto; padding-block: 2.5rem; }
+.auth-content h1, .profile-page h1 { font: 600 clamp(2.6rem, 5vw, 4.4rem)/1 var(--serif); color: var(--plum); }
+.site form:not([method="dialog"]) { display: grid; gap: 1.1rem; margin-top: 1.6rem; }
+.site label { font-size: .93rem; color: var(--plum); gap: .45rem; }
+.site input, .site form button { font-size: 1rem; min-height: 3.1rem; }
+.site #account-message { color: #832440; }
+.profile-page { padding-block: 3rem; }
+#profile-content { display: grid; grid-template-columns: minmax(16rem, 1fr) 1.5fr; gap: 1.3rem; align-items: start; margin-top: 2rem; }
+#profile-content .panel { padding: clamp(1.2rem,3vw,2.5rem); overflow-wrap: anywhere; }
+#admin-panel { grid-column: 1 / -1; }
+#admin-panel summary { font-size: 1rem; }
+#my-routes { list-style: none; padding: 0; }
+#my-routes li { border-top: 1px solid var(--line); display: grid; gap: .25rem; padding-block: .9rem; }
+.field-link { background: var(--plum); color: var(--cream); }
+@media (max-width: 49rem) {
+  .site .top-bar { flex-wrap: wrap; gap: .4rem 1rem; justify-content: space-between; padding-block: .75rem; }
+  .site .top-bar .brand { font-size: 1.8rem; }
+  .site .top-bar a:not(.brand) { font-size: .88rem; padding: .7rem .15rem; }
+  .site .top-bar a[href="/"]:not(.brand) { display: none; }
+  .site #login-open, .site #account-open { margin-left: 0; }
+  .site #register-open, .site #account-open { padding: .6rem .75rem; }
+  .welcome { background-image: linear-gradient(0deg,#230e20fa 0%,#230e20aa 66%,#230e2020),url("/vinea-parcels-mobile.webp"); }
+  .welcome-inner { align-content: end; min-height: clamp(24rem, 72svh, 34rem); padding-block: 3rem 1.65rem; }
+  .welcome h1 { font-size: clamp(3.7rem,12vw,5rem); }
+  .welcome em { max-width: 12em; }
+  .welcome-actions { gap: .5rem; }
+  .welcome-actions > * { padding-inline: .55rem; font-size: .87rem; flex: 1; }
+  .overview, .auth-page, #profile-content { grid-template-columns: 1fr; gap: 1.5rem; }
+  .overview img { order: 1; }
+  .auth-page { min-height: 0; }
+  .auth-photo { display: none; }
+}
+@media (max-width: 34rem) {
+  .site .top-bar .brand { flex-basis: calc(100% - 6rem); }
+  .site .top-bar #login-open { margin-right: auto; }
+  .site .top-bar #register-open, .site .top-bar #account-open { text-align: center; flex: 1; }
+  .site .top-bar { gap: .3rem .8rem; }
+  .welcome-actions { margin-top: 1.35rem; }
+  .welcome p { margin-top: 1.1rem; line-height: 1.52; }
+  .welcome em { font-size: .63em; }
 }

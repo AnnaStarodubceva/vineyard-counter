@@ -4,9 +4,12 @@ import { readFile } from "node:fs/promises";
 import { connect } from "./server/database.mjs";
 import { api } from "./server/api.mjs";
 
+import { renderPage } from "./server/pages.mjs";
+
 const assets = new Map([
   ["index.html", "text/html; charset=utf-8"],
   ["styles.css", "text/css; charset=utf-8"],
+  ["pages.mjs", "text/javascript; charset=utf-8"],
   ["account.mjs", "text/javascript; charset=utf-8"],
   ["app.mjs", "text/javascript; charset=utf-8"],
   ["measurements.mjs", "text/javascript; charset=utf-8"],
@@ -68,7 +71,13 @@ createServer(async (request, response) => {
     }
     return;
   }
-  const filename = path === "/" ? "index.html" : path.slice(1);
+  const page = renderPage(path === "/index.html" ? "/" : path);
+  if (page) {
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+    response.end(page);
+    return;
+  }
+  const filename = path === "/field" ? "index.html" : path.slice(1);
   if (!assets.has(filename)) {
     response.writeHead(404).end();
     return;

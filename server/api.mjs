@@ -119,6 +119,13 @@ export async function api(db, request, response, origin, path) {
       return send(200, { guest: true });
     }
     if (!account || account.id !== data.id) return send(401, { error: "Войдите заново." });
+    if (data.action === "reports") {
+      const routes = db.prepare(`SELECT m.route_code AS code, r.name, COUNT(*) AS rows,
+        MAX(m.saved_ms) AS latest FROM route_measurements m
+        LEFT JOIN field_routes r ON r.owner_id=m.owner_id AND r.route_code=m.route_code
+        WHERE m.owner_id=? GROUP BY m.route_code ORDER BY latest DESC`).all(account.id);
+      return send(200, { routes });
+    }
     if (data.action === "rename") {
       const name = typeof data.name === "string" ? data.name.trim() : "";
       if (!name || name.length > 60) return send(400, { error: "Введите имя до 60 символов." });
