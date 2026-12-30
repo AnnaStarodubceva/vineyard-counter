@@ -36,7 +36,7 @@ const ease = (fraction) => fraction * fraction * (3 - 2 * fraction);
 const scenes = [
   {
     photoSize: [1360, 1020], objectX: .5, drift: [.16, -.0928], zoom: [1.16, .10],
-    glideTime: 11400, repeatAt: 13200, dissolveTime: 1700, traceDuration: 8800, stagger: 270,
+    traceDuration: 4600, stagger: 270,
     markers: [.09, .22, .35, .48, .61, .74, .87, .98],
     paths: [
       [[190, 725], [340, 649], [500, 560], [670, 459], [840, 357], [1010, 242], [1180, 151], [1280, 107]],
@@ -45,7 +45,7 @@ const scenes = [
   },
   {
     photoSize: [1360, 907], objectX: .69, drift: [.15, .023], zoom: [1.16, .1],
-    glideTime: 9000, repeatAt: 10800, dissolveTime: 1500, traceDuration: 5800, stagger: 410,
+    traceDuration: 4600, stagger: 410,
     markers: [.12, .34, .62, .88],
     paths: [
       [[936, 822], [946, 757], [970, 678], [990, 604], [988, 543], [953, 478], [930, 424], [935, 366], [977, 318], [1012, 271]],
@@ -54,7 +54,7 @@ const scenes = [
   },
   {
     photoSize: [1360, 907], objectX: .8, drift: [-.055, .079], zoom: [1.12, .15],
-    glideTime: 9000, repeatAt: 10800, dissolveTime: 1500, traceDuration: 6800, stagger: 240,
+    traceDuration: 4600, stagger: 240,
     markers: [.10, .24, .39, .53, .67, .80, .91],
     paths: [
       [[607, 734], [711, 657], [822, 572], [928, 477], [1004, 395], [1061, 333], [1100, 287], [1137, 251]],
@@ -97,71 +97,49 @@ function strokePath(ctx, path, progress, project) {
   return tip;
 }
 
+const slideDuration = 6000;
 const flyovers = slides.map((slide, index) => createFlyover(slide, scenes[index], index === 0 ? figure : slide));
 
 function createFlyover(slide, scene, traceState) {
   const layer = slide.querySelector(".flyover");
-  const photo = layer.querySelector("img");
-  const primary = makeFrame(layer);
-  if (!primary.ctx) return null;
-
-  // Both frames use the same photo. The second sits above the first only during a dissolve.
-  const copy = layer.cloneNode(true);
-  copy.querySelector("img").fetchPriority = "low";
-  const secondary = makeFrame(copy);
-  if (!secondary.ctx) return null;
-  layer.after(copy);
-  let outgoing = primary;
-  let incoming = secondary;
-  arrangeFrames();
-  const { photoSize, objectX, drift, zoom, markers, glideTime, repeatAt, dissolveTime, stagger, traceDuration } = scene;
+  const canvas = layer.querySelector(".trace-ink");
+  const ctx = canvas.getContext("2d");
+  const { photoSize, objectX, drift, zoom, markers, stagger, traceDuration } = scene;
   const paths = scene.paths.map(measurePath);
   const traceEnd = traceDuration + stagger * (paths.length - 1);
-  let elapsed = 0;
-  let raf = 0;
-  let previousTime;
   let surface;
-
-  function makeFrame(element) {
-    const canvas = element.querySelector(".trace-ink");
-    return { element, canvas, ctx: canvas.getContext("2d"), drawnAt: undefined };
-  }
-
-  function arrangeFrames() {
-    outgoing.element.style.zIndex = "0";
-    outgoing.element.style.opacity = "1";
-    incoming.element.style.zIndex = "1";
-    incoming.element.style.opacity = "0";
-  }
+  let drawnAt;
+  let lastTime = 0;
 
   function resize() {
     const width = layer.clientWidth;
     const height = layer.clientHeight;
     if (!width || !height) return;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, traceState === figure ? 2 : 1.5);
-    for (const frame of [primary, secondary]) frame.drawnAt = undefined;
+    drawnAt = undefined;
     const scale = Math.max(width / photoSize[0], height / photoSize[1]);
     const x0 = (width - photoSize[0] * scale) * objectX;
     const y0 = (height - photoSize[1] * scale) / 2;
     const project = ([x, y]) => [x0 + x * scale, y0 + y * scale];
     surface = { width, height, pixelRatio, project, dot: width < 400 ? 2.75 : 3.2 };
-    paint();
+    paint(lastTime);
   }
 
-  function paintFrame(frame, time) {
+  function paint(time) {
+    lastTime = time;
     if (!surface) return;
     const { width, height, pixelRatio, project, dot } = surface;
     if (reducedMotion.matches) {
-      frame.element.style.removeProperty("transform");
+      layer.style.removeProperty("transform");
     } else {
-      const progress = ease(Math.min(1, time / glideTime));
+      const progress = ease(Math.min(1, time / slideDuration));
       const distance = (.46 - progress) * Math.min(width, height);
-      frame.element.style.transform = `translate3d(${distance * drift[0]}px, ${distance * drift[1]}px, 0) scale(${zoom[0] + progress * zoom[1]})`;
+      layer.style.transform = `translate3d(${distance * drift[0]}px, ${distance * drift[1]}px, 0) scale(${zoom[0] + progress * zoom[1]})`;
     }
-    const traceTime = Math.min(time, traceEnd);
-    if (traceTime === frame.drawnAt) return;
-    frame.drawnAt = traceTime;
-    const { ctx, canvas } = frame;
+    const traceTime = reducedMotion.matches ? traceEnd : Math.min(time, traceEnd);
+    if (traceTime === drawnAt) return;
+    drawnAt = traceTime;
+    if (!ctx) return;
     if (traceTime === 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
@@ -213,138 +191,92 @@ function createFlyover(slide, scene, traceState) {
     });
   }
 
-  function paint() {
-    if (reducedMotion.matches) {
-      paintFrame(outgoing, traceEnd);
-      return;
-    }
-    paintFrame(outgoing, elapsed);
-    if (elapsed >= repeatAt) {
-      const overlap = elapsed - repeatAt;
-      paintFrame(incoming, overlap);
-      incoming.element.style.opacity = ease(overlap / dissolveTime);
-    }
-  }
-
-  function stop() {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    previousTime = undefined;
-  }
-
-  function reset() {
-    stop();
-    elapsed = 0;
-    outgoing = primary;
-    incoming = secondary;
-    arrangeFrames();
-    traceState.dataset.trace = reducedMotion.matches ? "reduced" : "ready";
-    paint();
-  }
-
-  function draw(time) {
-    elapsed += Math.min(80, time - (previousTime ?? time));
-    previousTime = time;
-    if (elapsed >= repeatAt + dissolveTime) {
-      elapsed -= repeatAt;
-      [outgoing, incoming] = [incoming, outgoing];
-      arrangeFrames();
-    }
-    paint();
-    const phase = elapsed >= traceEnd ? "complete" : "running";
-    if (traceState.dataset.trace !== phase) traceState.dataset.trace = phase;
-    raf = requestAnimationFrame(draw);
-  }
-
-  function sync(active) {
-    if (reducedMotion.matches) {
-      if (traceState.dataset.trace !== "reduced") reset();
-      return;
-    }
-    if (traceState.dataset.trace === "reduced") reset();
-    if (!active || !photo.naturalWidth) {
-      stop();
-      if (traceState.dataset.trace === "running") traceState.dataset.trace = "paused";
-    } else if (!raf) {
-      raf = requestAnimationFrame(draw);
-    }
-  }
-
   new ResizeObserver(resize).observe(figure);
-  photo.addEventListener("load", scheduleSlide);
   resize();
-  return { reset, sync };
+  return paint;
 }
-
 
 const controls = figure.querySelector(".slideshow-controls");
 const selectors = [...controls.querySelectorAll(".scene-select")];
 const toggle = controls.querySelector(".scene-toggle");
 const cameraButton = document.getElementById("camera");
-const observesVisibility = "IntersectionObserver" in window;
+const photos = slides.map(slide => slide.querySelector("img"));
 let currentSlide = 0;
 let paused = false;
-let inView = !observesVisibility;
-let timeout;
+let inView = !("IntersectionObserver" in window);
+let elapsed = 0;
+let previousTime;
+let raf = 0;
+
+function paintCurrent() {
+  flyovers[currentSlide](elapsed);
+  selectors[currentSlide].style.setProperty("--progress", reducedMotion.matches ? 1 : elapsed / slideDuration);
+}
 
 function showSlide(index) {
   currentSlide = index;
+  elapsed = 0;
   slides.forEach((slide, order) => {
     slide.setAttribute("aria-hidden", String(index !== order));
     selectors[order].setAttribute("aria-pressed", String(index === order));
   });
+  paintCurrent();
 }
 
-function scheduleSlide() {
-  clearTimeout(timeout);
-  const browsingSlides = selectors.includes(document.activeElement);
+// Keep the photo movement, line and progress indicator on one clock.
+function tick(time) {
+  elapsed = Math.min(slideDuration, elapsed + time - (previousTime ?? time));
+  previousTime = time;
+  if (elapsed === slideDuration) {
+    for (let offset = 1; offset < slides.length; offset++) {
+      const next = (currentSlide + offset) % slides.length;
+      if (photos[next].naturalWidth) {
+        showSlide(next);
+        break;
+      }
+    }
+  }
+  paintCurrent();
+  raf = requestAnimationFrame(tick);
+}
+
+function syncPlayback() {
   const playing = !paused && !reducedMotion.matches && inView && !document.hidden && !cameraButton?.disabled;
   figure.toggleAttribute("data-paused", !playing);
-  flyovers.forEach((flyover, index) => flyover?.sync(playing && currentSlide === index));
-  if (!playing || browsingSlides) return;
-  timeout = setTimeout(() => {
-    showSlide((currentSlide + 1) % slides.length);
-    scheduleSlide();
-  }, currentSlide === 0 ? 18000 : 9200);
+  if (playing && !raf) {
+    raf = requestAnimationFrame(tick);
+  } else if (!playing) {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    previousTime = undefined;
+  }
+  paintCurrent();
 }
-
-slides.forEach((slide, index) => {
-  slide.addEventListener("transitionend", (event) => {
-    if (event.target === slide && event.propertyName === "opacity" && currentSlide !== index) {
-      flyovers[index]?.reset();
-    }
-  });
-});
 
 selectors.forEach((button, index) => {
   button.addEventListener("click", () => {
     showSlide(index);
-    scheduleSlide();
+    syncPlayback();
   });
 });
 toggle.addEventListener("click", () => {
   paused = !paused;
   toggle.toggleAttribute("data-paused", paused);
   toggle.setAttribute("aria-label", paused ? "Возобновить слайд-шоу" : "Приостановить слайд-шоу");
-  scheduleSlide();
+  syncPlayback();
 });
-figure.addEventListener("focusin", scheduleSlide);
-figure.addEventListener("focusout", () => queueMicrotask(scheduleSlide));
-document.addEventListener("visibilitychange", scheduleSlide);
-reducedMotion.addEventListener("change", updateMotionControls);
-if (cameraButton) new MutationObserver(scheduleSlide).observe(cameraButton, { attributes: true, attributeFilter: ["disabled"] });
-
+document.addEventListener("visibilitychange", syncPlayback);
+if (cameraButton) new MutationObserver(syncPlayback).observe(cameraButton, { attributes: true, attributeFilter: ["disabled"] });
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(([entry]) => {
+    inView = entry.intersectionRatio >= .2;
+    syncPlayback();
+  }, { threshold: .2 }).observe(figure);
+}
 function updateMotionControls() {
   toggle.hidden = reducedMotion.matches;
-  scheduleSlide();
+  syncPlayback();
 }
-
-if (observesVisibility) {
-  const visibility = new IntersectionObserver(([entry]) => {
-    inView = entry.intersectionRatio >= 0.2;
-    scheduleSlide();
-  }, { threshold: 0.2 });
-  visibility.observe(figure);
-}
+reducedMotion.addEventListener("change", updateMotionControls);
 controls.hidden = false;
 updateMotionControls();

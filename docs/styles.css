@@ -237,7 +237,7 @@ button:disabled { opacity: .48; cursor: default; }
 }
 .scene-select[aria-pressed="true"]::after {
   height: .23rem;
-  background: #f6cd82;
+  background: linear-gradient(90deg, #f6cd82 calc(var(--progress, 0) * 100%), #fff4df8c 0);
 }
 .scene-toggle span { width: .65rem; height: .8rem; border-inline: .14rem solid currentColor; }
 .scene-toggle[data-paused] span {
@@ -424,7 +424,7 @@ dialog input { width: 100%; padding: .5rem .72rem; color: var(--ink); background
   button { transition: background-color .18s ease, border-color .18s ease; }
   .title-main { animation: title-arrive .8s ease-out both; }
   .title-line { animation: title-arrive .95s .18s ease-out both; }
-  .hero-slide { transition: opacity 1.35s ease-in-out; }
+  .hero-slide { transition: opacity 1.1s ease-in-out; }
   .hero-visual:not([data-paused]) .hero-slide[aria-hidden="false"] .flyover { will-change: transform, opacity; }
   .camera.is-live .current-count::after { animation: live-breath 3.6s ease-in-out infinite; }
 }
