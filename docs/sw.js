@@ -1,5 +1,5 @@
 const prefix = `vineyard:${self.registration.scope}:`;
-const version = `${prefix}v51`;
+const version = `${prefix}v52`;
 const shell = [
   "./demo.mp4", "./index.html", "./styles.css", "./app.mjs", "./measurements.mjs", "./tracking.mjs", "./vision.mjs",
   "./yolo.mjs", "./image-input.mjs", "./field-route.mjs", "./manifest.webmanifest?v=2", "./vinea-192.png", "./vinea-512.png?v=2", "./vinea-parcels.webp",
@@ -32,6 +32,10 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(videoRange(request));
     return;
   }
+  if (request.url === new URL("./styles.css", self.registration.scope).href) {
+    event.respondWith(latestStyles(request));
+    return;
+  }
   if (request.mode === "navigate") {
     const url = new URL(request.url);
     const page = url.pathname === new URL(self.registration.scope).pathname ? "./index.html" : url.pathname;
@@ -40,6 +44,23 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(caches.open(version).then((cache) => cache.match(request)).then((asset) => asset || fetch(request)));
 });
+
+// Refresh the stylesheet independently of the much larger offline model.
+async function latestStyles(request) {
+  const cache = await caches.open(version);
+  try {
+    const response = await fetch(request, { cache: "no-cache", signal: AbortSignal.timeout(3000) });
+    if (response.ok && response.headers.get("content-type")?.startsWith("text/css")) {
+      await cache.put(request, response.clone()).catch(() => {});
+      return response;
+    }
+    return await cache.match(request) || response;
+  } catch (error) {
+    const saved = await cache.match(request);
+    if (saved) return saved;
+    throw error;
+  }
+}
 
 async function videoRange(request) {
   const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get("range"));
