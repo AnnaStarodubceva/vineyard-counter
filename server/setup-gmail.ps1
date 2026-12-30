@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 Add-Type -AssemblyName System.Security
 $address = (Get-Content .env | Where-Object { $_ -match '^SMTP_USER=' }) -replace '^SMTP_USER=', ''

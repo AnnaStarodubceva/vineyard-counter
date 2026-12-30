@@ -6,14 +6,17 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 // The Windows setup dialog stores a per-user DPAPI secret outside the web root.
 let cachedSecret;
 function localPassword(host, user) {
-  if (process.platform !== "win32" || host !== "smtp.gmail.com" || !user) return;
+  if (process.platform !== "win32" || !user) return;
+  const file = host === "smtp.yandex.ru" ? "data/yandex.dpapi" :
+    host === "smtp.gmail.com" ? "data/gmail.dpapi" : null;
+  if (!file) return;
   try {
-    const encrypted = readFileSync("data/gmail.dpapi", "utf8").trim();
+    const encrypted = readFileSync(file, "utf8").trim();
     if (cachedSecret?.encrypted !== encrypted) {
       const script = '$ErrorActionPreference="Stop"; Add-Type -AssemblyName System.Security; ' +
         '$data=[Convert]::FromBase64String([Console]::ReadLine()); ' +
         '$bytes=[Security.Cryptography.ProtectedData]::Unprotect($data,$null,"CurrentUser"); ' +
-        '[Console]::Write([Text.Encoding]::ASCII.GetString($bytes))';
+        '[Console]::Write([Text.Encoding]::UTF8.GetString($bytes))';
       const value = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
         { input: encrypted + "\n", encoding: "utf8", windowsHide: true, timeout: 6000, stdio: "pipe" });
       cachedSecret = { encrypted, value };
