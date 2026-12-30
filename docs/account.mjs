@@ -124,13 +124,20 @@ export function setupAuth(register, destination) {
   const forgot = get("forgot");
   const resend = get("resend");
   let mode = register ? "register" : "login";
+  const reveal = get("reveal");
+  function showPassword(visible) {
+    password.type = visible ? "text" : "password";
+    reveal.setAttribute("aria-pressed", String(visible));
+    reveal.setAttribute("aria-label", visible ? "Скрыть пароль" : "Показать пароль");
+  }
+  reveal.onclick = () => showPassword(password.type === "password");
   let verifying = false;
   let timer;
 
   function show(input, visible) {
     if (!input) return;
     input.disabled = !visible;
-    input.closest("label").hidden = !visible;
+    input.closest(".password-field, label").hidden = !visible;
   }
 
   function render() {
@@ -140,12 +147,13 @@ export function setupAuth(register, destination) {
       ? (reset ? "Если аккаунт существует, код придёт на " : "Код отправлен на ") + email.value + ". Он действует 10 минут."
       : register ? "Укажите свои данные. Мы пришлём код подтверждения на почту."
       : reset ? "Введите почту, которую указали при регистрации." : "Войдите, чтобы продолжить работу со своими участками.";
+    showPassword(false);
     show(name, !verifying);
     show(email, !verifying);
     show(code, verifying);
     show(password, reset ? verifying : !verifying);
-    if (reset) form.insertBefore(code.parentElement, password.parentElement);
-    password.parentElement.firstChild.textContent = reset ? "Новый пароль" : "Пароль";
+    if (reset) form.insertBefore(code.parentElement, password.closest(".password-field"));
+    get("password-label").textContent = reset ? "Новый пароль" : "Пароль";
     password.autocomplete = mode === "login" ? "current-password" : "new-password";
     if (forgot) {
       forgot.hidden = verifying;
@@ -217,10 +225,13 @@ export async function setupProfile(profile) {
   const { dashboard } = await import("./dashboard.mjs");
   function showName(name) {
     get("display-name").textContent = name;
+    const parts = name.trim().split(/\s+/);
+    document.querySelector(".profile-heading h1").textContent = profile.offline ? "Личный кабинет" : "Здравствуйте, " + (parts[1] || parts[0]);
     get("initial").textContent = name.slice(0, 1).toUpperCase();
   }
   showName(profile.name || "Профиль");
   get("profile-settings").onclick = () => get("settings-dialog").showModal();
+  get("dock-profile").onclick = () => get("profile-settings").click();
   if (profile.offline) {
     get("account-form").hidden = true;
     get("account-logout").hidden = true;

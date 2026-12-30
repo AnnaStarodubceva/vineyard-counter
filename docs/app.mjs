@@ -148,7 +148,11 @@ function renderAnalysis(selected) {
   const hasFrame = Boolean(media && fileUrl);
   const hasVideo = Boolean(fileUrl && !video.hidden);
   const canStop = Boolean(analysis && !field);
-  get("field-camera").classList.toggle("is-live", field && analysis.ready === true);
+  const cameraPanel = get("field-camera");
+  const live = field && analysis.ready === true;
+  const changed = cameraPanel.classList.contains("is-live") !== live;
+  cameraPanel.classList.toggle("is-live", live);
+  if (standalone && changed) cameraPanel.scrollIntoView({ block: "start", behavior: "instant" });
   get("check-frame").hidden = !hasFrame;
   get("check-frame").disabled = !hasFrame || Boolean(analysis);
   get("start-ai").disabled = media !== video || !selected || video.ended || Boolean(analysis);
@@ -196,7 +200,11 @@ function render() {
     get("shared-report-link").href = link.href;
   }
   get("row-label").textContent = selected ? `Ряд ${c.row}` : "Ряд не выбран";
-  get("tally").value = count;
+  const tally = get("tally");
+  if (field && count > Number(tally.value) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    tally.animate?.([{ transform: "scale(1.07)" }, { transform: "scale(1)" }], { duration: 200 });
+  }
+  tally.value = count;
   get("tally-unit").textContent = bushForms[plurals.select(count)];
   get("minus").disabled = field || !selected || count === 0;
   get("plus").disabled = field || !selected || count === 1_000_000;
@@ -502,7 +510,7 @@ get("recount-row").addEventListener("click", () => {
   draftMethods.set(key, "auto");
   get("row-dialog").close();
   onRouteChange();
-  get("field-camera").scrollIntoView({ block: "start" });
+  get("field-camera").scrollIntoView({ block: "start", behavior: "instant" });
   videoPicker.click();
 });
 get("review-only").addEventListener("change", render);
@@ -585,6 +593,7 @@ function stopMedia() {
 }
 
 function showMedia() {
+  get("drive-result").hidden = true;
   get("frame").hidden = false;
   get("empty-view").hidden = true;
   get("close-video").hidden = false;
@@ -657,6 +666,7 @@ function saveInterruptedField() {
 
 async function openCamera({ retry = true } = {}) {
   if (standalone && !launch) return;
+  get("drive-result").hidden = true;
   if (!navigator.mediaDevices?.getUserMedia) {
     message("media-note", "Для камеры откройте приложение по HTTPS или на localhost.", true);
     return;
@@ -759,7 +769,13 @@ get("close-video").addEventListener("click", () => {
   }
   stopMedia();
   message("media-note");
-  if (completed) get("count-note").scrollIntoView({ block: "nearest" });
+  if (completed) {
+    const c = config();
+    const result = get("drive-result");
+    result.textContent = "Проезд завершён · Ряд " + c.row + " · " + formatCount(c.measurements.get(c.row).count);
+    result.hidden = false;
+    result.scrollIntoView({ block: "nearest" });
+  }
 });
 video.addEventListener("loadedmetadata", () => {
   if (video.videoWidth && video.videoHeight) {
@@ -810,7 +826,7 @@ function paintBoxes(boxes = []) {
     const x = box.x * width;
     const y = box.y * height;
     const text = box.id ? `№${box.id} ${box.counted ? "✓" : ""}` : `${Math.round(box.score * 100)}%`;
-    ctx.strokeStyle = box.counted ? "#ddeb8c" : box.outside ? "#d7ddd9" : "#ffdb78";
+    ctx.strokeStyle = box.counted ? "#cbe7b9" : box.outside ? "#d7ddd9" : "#f2c372";
     ctx.strokeRect(x, y, box.w * width, box.h * height);
     ctx.fillStyle = "#202b24";
     ctx.fillRect(x, y, ctx.measureText(text).width + 8, 17);

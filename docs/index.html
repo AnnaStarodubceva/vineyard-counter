@@ -103,6 +103,7 @@
       <section class="panel camera" id="field-camera" aria-labelledby="camera-title">
         <div class="section-header camera-heading">
           <h2 id="camera-title">Камера</h2>
+          <a class="back-profile" href="/profile">← В кабинет</a>
           <span id="field-state" class="field-state" role="status" hidden></span>
         </div>
         <div class="camera-body">
@@ -125,6 +126,7 @@
             <span id="crossing-tick" class="crossing-tick" aria-hidden="true" hidden></span>
           </div>
         </div>
+        <div id="drive-result" role="status" hidden></div>
         <div class="actions media-actions">
           <button type="button" id="open-video">Открыть фото или видео</button>
           <button type="button" id="close-video" hidden>Закрыть</button>
@@ -191,7 +193,7 @@
       <section class="panel" id="demo-run" aria-labelledby="demo-title">
         <h2 id="demo-title">Демо-проезд</h2>
         <p class="demo-caption">Учебная анимация · 9 секунд</p>
-        <video id="demo-video" controls playsinline muted preload="auto" aria-label="Учебный проезд. Три штамба пересекают линию подсчёта." src="demo.mp4"></video>
+        <video id="demo-video" controls playsinline muted preload="none" aria-label="Учебный проезд. Три штамба пересекают линию подсчёта." src="demo.mp4"></video>
       </section>
     </div>
   </main>

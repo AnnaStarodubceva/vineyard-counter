@@ -5,36 +5,43 @@ const titles = {
   "/profile": "Личный кабинет",
 };
 
+function icon(path) {
+  return `<svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
+
 function home() {
-  return `<main>
+  return `<main id="landing">
     <section class="welcome">
       <div class="hero-visual" aria-label="Как работает VineaVision" role="group"></div>
       <div class="welcome-inner">
-        <h1>Учёт <em>виноградных кустов</em></h1>
-        <p>VineaVision считает кусты по видео с двух телефонов во время обрезки виноградника. За один проезд машина обследует два соседних ряда.</p>
+        <span class="kicker">Машинное зрение для виноградников</span>
+        <h1>Каждая лоза <em>имеет значение</em></h1>
+        <p>VineaVision считает виноградные кусты по видео с двух телефонов. За один проезд машина обследует два соседних ряда.</p>
       </div>
+      <a class="scroll-cue" href="#demo-run" aria-label="Перейти к демонстрации">${icon("M16 4v23m-8-8 8 8 8-8")}</a>
     </section>
     <section class="overview" id="demo-run">
-      <video id="demo-video" controls playsinline muted preload="auto" aria-label="Учебная анимация. Три штамба последовательно пересекают линию подсчёта." src="demo.mp4"></video>
+      <div class="film">
+        <video id="demo-video" controls playsinline muted preload="auto" aria-label="Учебная анимация подсчёта виноградных кустов" src="demo.mp4"></video>
+        <small>Демонстрация проезда · Анимация · 9 секунд</small>
+      </div>
       <div>
+        <span class="kicker">Технология</span>
         <h2>Как работает подсчёт</h2>
-        <p class="demo-caption">Демо-проезд · Учебная анимация · 9 секунд</p>
-        <p>Система находит штамб — ствол виноградного куста — и отслеживает его от кадра к кадру. Когда штамб пересекает золотую линию, счётчик прибавляет один куст.</p>
-        <p>В подсчёт попадают только кусты, основания которых находятся в рабочей зоне кадра. Её границы можно настроить под угол установки телефона.</p>
+        <p>Нейросеть находит ствол куста и следит за ним в каждом кадре. Когда он пересекает золотую линию, счётчик прибавляет один куст.</p>
+        <p>Границы рабочей зоны можно подстроить под угол камеры, чтобы исключить дальние ряды.</p>
+        <details><summary>О модели распознавания</summary><p>Модель YOLO v2 обучена в MATLAB на фотографиях HUMAIN-Lab Vine-Trunk. ONNX Runtime Web обрабатывает кадры на телефоне. Точность подсчёта в движении предстоит проверить в поле.</p></details>
       </div>
     </section>
-    <section class="technology">
-      <div>
-        <h2>Два телефона, один проезд</h2>
-        <p>Телефоны крепятся по обе стороны машины. Левая и правая камеры следят за соседними рядами. После разворота система переходит к следующей паре.</p>
-        <p>Телефоны связываются по QR-коду. Если связь пропадает, каждый сохраняет замеры у себя и отправляет их после подключения.</p>
-      </div>
-      <div>
-        <h2>Распознавание на устройстве</h2>
-        <p>Нейросеть YOLO v2 обучена в MATLAB на снимках из набора HUMAIN-Lab Vine-Trunk. С помощью ONNX Runtime Web она обрабатывает кадры прямо в браузере телефона.</p>
-        <p>Для подсчёта подходит видео с камеры или сохранённая запись. На фотографии можно проверить, какие штамбы распознаёт модель. В общий отчёт передаются только результаты замеров.</p>
-      </div>
+    <section class="method">
+      <span class="kicker">В поле</span><h2>От установки до результата</h2>
+      <ol>
+        <li>${icon("M3 4h10v23H3zM19 4h10v23H19zM7 23h2m14 0h2M5 10l5-3m11 3 5-3")}<h3>Закрепите телефоны</h3><p>Установите по телефону с каждой стороны машины. Направьте камеры на основания кустов ближайшего ряда.</p></li>
+        <li>${icon("M4 11V4h7m10 0h7v7M4 21v7h7m10 0h7v-7M2 16h28M10 24l3-16m9 16L19 8")}<h3>Начните проезд</h3><p>Запустите камеру из кабинета. Свяжите телефоны по QR-коду. На разворотах приложение приостанавливает подсчёт.</p></li>
+        <li>${icon("M5 4v24h23M11 22v-7m7 7V6m7 16V11")}<h3>Сверьте результаты</h3><p>Откройте историю участка. Проверьте отмеченные замеры и сохраните таблицу в формате CSV.</p></li>
+      </ol>
     </section>
+    <footer class="benefits"><div><strong>VineaVision</strong><span>Автоподсчёт</span><span>Работа офлайн</span><span>Синхронизация камер</span><span>История замеров</span></div></footer>
   </main>`;
 }
 
@@ -46,8 +53,9 @@ function auth(register) {
       <form id="auth-form" method="post">
         ${register ? '<label>ФИО<input name="name" placeholder="Фамилия Имя Отчество" autocomplete="name" maxlength="60" required></label>' : ""}
         <label>Электронная почта<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-        <label>Пароль<input name="password" type="password" minlength="8" maxlength="256"
-          autocomplete="${register ? "new-password" : "current-password"}" placeholder="От 8 символов" required></label>
+        <div class="password-field"><label id="password-label" for="auth-password">Пароль</label><div class="password-wrap"><input id="auth-password" name="password" type="password" minlength="8" maxlength="256"
+          autocomplete="${register ? "new-password" : "current-password"}" placeholder="От 8 символов" required>
+          <button type="button" id="reveal" aria-label="Показать пароль" aria-pressed="false">${icon("M2 16Q16-3 30 16Q16 35 2 16ZM20 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0")}</button></div></div>
         <label hidden>Код из письма<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 цифр" required disabled></label>
         <button class="primary" type="submit">${register ? "Получить код" : "Войти"}</button>
         <button type="button" class="auth-link" id="resend" hidden>Отправить код повторно</button>
@@ -57,7 +65,7 @@ function auth(register) {
       <p id="account-message" role="status"></p>
       <p>${register ? 'Уже есть аккаунт? <a href="/login">Войти</a>' : 'Впервые здесь? <a href="/register">Зарегистрироваться</a>'}</p>
     </div>
-    <div class="auth-photo"></div>
+    <div class="auth-photo"><span>Точность начинается<br>с каждой лозы.</span></div>
   </main>`;
 }
 
@@ -73,7 +81,7 @@ function profile() {
         <div>
           <p id="plot-label">Выбранный участок</p>
           <h2 id="active-plot">Первый проезд</h2>
-          <div class="drive-options">
+          <p id="plot-summary"></p><div class="drive-options">
             <button class="field-link" id="start-drive" disabled><span aria-hidden="true"></span>Начать проезд</button>
             <select aria-label="Сторона установки телефона" id="drive-side">
               <option value="left">Левая камера</option>
@@ -81,14 +89,21 @@ function profile() {
             </select>
           </div>
         </div>
+        <label class="cover-control" hidden>${icon("M3 9h6l3-4h8l3 4h6v17H3ZM22 17a6 6 0 1 1-12 0 6 6 0 1 1 12 0")}<span>Фото участка</span><input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Фото участка на этом устройстве"></label>
       </section>
+      <nav class="dock" aria-label="Кабинет">
+        <a href="#profile-content">${icon("M3 15 16 4l13 11m-23-2v15h7v-9h6v9h7V13")}Обзор</a>
+        <a href="#plots-title">${icon("M2 24 12 6h8l10 18ZM12 24l3-18m5 18L17 6M4 14h24")}Участки</a>
+        <a href="#history-title">${icon("M3 14a13 13 0 1 1 3 11M3 6v8h8m5-6v9l6 3")}История</a>
+        <button type="button" id="dock-profile">${icon("M22 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM5 28a11 9 0 0 1 22 0")}Профиль</button>
+      </nav>
       <div class="estate">
         <section aria-labelledby="plots-title">
           <div class="section-header">
             <h2 id="plots-title">Мои участки</h2>
             <button type="button" id="add-plot">+ Добавить</button>
           </div>
-          <p id="plots-empty" hidden>Добавьте участок или начните проезд. Первый участок создастся автоматически.</p>
+          <p id="plots-empty" hidden>Здесь появятся ваши участки.</p>
           <ul id="my-routes"></ul>
         </section>
         <section aria-labelledby="history-title">
@@ -155,7 +170,7 @@ export function renderPage(path) {
       <a class="brand" href="/" aria-label="VineaVision — главная">
         <span class="brand-initial" aria-hidden="true">V<img src="/vinea-192.png" alt="" width="192" height="192"></span><span>ineaVision</span>
       </a>
-      <a href="/" ${path === "/" ? 'aria-current="page"' : ""}>Главная</a>
+      ${path === "/" ? '<a class="how-link" href="#demo-run">Как это работает</a>' : '<a href="/">Главная</a>'}
       ${path === "/login" ? "" : '<a href="/login" id="login-open">Войти</a>'}
       ${path === "/register" ? "" : '<a href="/register" id="register-open">Регистрация</a>'}
       <a href="/profile" id="account-open" hidden>Личный кабинет</a>

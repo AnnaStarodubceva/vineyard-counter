@@ -36,6 +36,7 @@ export async function dashboard(profile, api) {
   const message = get("account-message");
   const start = get("start-drive");
   const add = get("add-plot");
+  const covers = plotCovers(prefix, message);
   let limit = 6;
   let history = [];
 
@@ -101,6 +102,7 @@ export async function dashboard(profile, api) {
     get("my-routes").replaceChildren(...Array.from(plots.values(), (plot) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
+      button.dataset.plot = plot.code;
       button.setAttribute("aria-pressed", String(selected === plot.code));
       const info = document.createElement("span");
       const count = plot.measurements.size;
@@ -110,6 +112,13 @@ export async function dashboard(profile, api) {
       item.append(button);
       return item;
     }));
+    const entries = [...(active?.measurements.values() || [])];
+    const total = entries.reduce((sum, value) => sum + value.count, 0);
+    get("plot-summary").textContent = entries.length
+      ? "Рядов с замерами: " + entries.length + "  ·  " + number.format(total) + " " + units[plural.select(total)] +
+        (entries.some(value => value.status !== "complete" || value.review) ? " · Есть замеры для проверки" : "")
+      : active ? "Участок готов к первому проезду" : "Участок создастся автоматически";
+    covers(selected, plots);
     renderHistory();
   }
 
@@ -246,5 +255,83 @@ export async function dashboard(profile, api) {
       return;
     }
     location.assign("/field#field-camera");
+  };
+}
+
+// Keep a single resized cover per plot, separate from measurement storage.
+function plotCovers(prefix, message) {
+  const input = get("cover-file");
+  const banner = document.querySelector(".drive-banner");
+  const images = new Map();
+  let selected;
+  const database = new Promise((resolve, reject) => {
+    const open = indexedDB.open("vinea-covers", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("photos");
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  database.catch(() => { input.parentElement.hidden = true; });
+
+  async function photo(code, blob) {
+    const db = await database;
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("photos", blob ? "readwrite" : "readonly");
+      const store = tx.objectStore("photos");
+      const query = blob ? store.put(blob, prefix + code) : store.get(prefix + code);
+      tx.oncomplete = () => resolve(query.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+
+  function paint(code, blob) {
+    if (blob) {
+      if (images.get(code)) URL.revokeObjectURL(images.get(code));
+      images.set(code, URL.createObjectURL(blob));
+    }
+    const url = images.get(code);
+    if (!url) return;
+    for (const el of get("my-routes").querySelectorAll("button")) {
+      if (el.dataset.plot === code) el.style.setProperty("--cover", "url(" + url + ")");
+    }
+    if (selected === code) banner.style.setProperty("--cover", "url(" + url + ")");
+  }
+
+  input.onchange = async () => {
+    const file = input.files[0];
+    const code = selected;
+    if (!code || !file) return;
+    input.value = "";
+    try {
+      if (file.size > 20000000 || !/^image\/(jpeg|webp|png)$/.test(file.type)) throw Error();
+      const image = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+      canvas.width = Math.round(image.width * scale);
+      canvas.height = Math.round(image.height * scale);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.close();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", .84));
+      if (!blob) throw Error();
+      await photo(code, blob);
+      paint(code, blob);
+      const note = "Фото сохранено на этом устройстве.";
+      message.textContent = note;
+      setTimeout(() => { if (message.textContent === note) message.textContent = ""; }, 3500);
+    } catch {
+      message.textContent = "Не удалось сохранить фото. Выберите JPEG, PNG или WebP до 20 МБ и проверьте свободное место.";
+    }
+  };
+  return (current, plots) => {
+    selected = current;
+    input.parentElement.hidden = !current;
+    banner.style.removeProperty("--cover");
+    for (const code of plots.keys()) {
+      if (images.has(code)) paint(code);
+      else {
+        images.set(code, null);
+        photo(code).then(blob => { if (!images.get(code)) paint(code, blob); })
+          .catch(() => { input.parentElement.hidden = true; });
+      }
+    }
   };
 }
